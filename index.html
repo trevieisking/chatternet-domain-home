@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-rjMLVVQFBclJaJnC2I/2OuZkJLg2OBtJAkOGHyhiLfs='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-N6gujgULr3IK06Q/nDaYxW+LtORsCJ/UFakfHWmh6HI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1080,6 +1080,25 @@ html.community-preview-doc,body{background:var(--bg)}
     panel.replaceChildren(node('h5','Private listing review'),node('p','A review of the saved draft only. It does not approve a seller, publish a listing or enable payment.'));
     const results=node('ul');for(const k of keys)results.append(node('li',flags[k]+': '+(v.checks[k]?'Present':'Needs attention')));panel.append(results,node('p',v.showcaseCount+' listing-wide showcase photos saved.'));
     if(v.options.length){const opts=node('ul');for(const o of v.options)opts.append(node('li',o.label+' · '+(o.pricePence===null?'No planned option price':'£'+(o.pricePence/100).toFixed(2))+' · '+(o.available?'Available in draft':'Unavailable in draft')+' · '+(o.photo?'Option photo saved':'No option photo')));panel.append(node('h5','Exact current options'),opts);}
+    if(v.checks.activeDraft){
+     const buyer=node('section'),show=node('div'),opt=node('div');buyer.setAttribute('aria-label','Private buyer card preview');buyer.append(node('h5','Buyer card preview'),node('p','Only you can see this saved draft preview. Buying and publishing are not enabled.'),node('h6',item.title),node('p',item.description||'No description'),opt,show);
+     let optionView=0,showcaseView=0;const fresh=async()=>{const r=await api('market-review-read',{listingId:item.id,expected:v.fingerprint},token);if(r?.ok!==true||!valid(r.data)||JSON.stringify(r.data)!==JSON.stringify(v))throw Error();return r.data;};
+     const invalidate=()=>{if(current()){seq++;panel.replaceChildren(node('p','This review could not be verified or the draft changed. Open a fresh review.'));open.disabled=false;}};
+     async function image(kind,slot,label,alive,target){
+      const r=await api('market-review-photo-read',{listingId:item.id,expected:v.fingerprint,kind,slot},token);if(!alive())return;
+      const d=r?.data;if(r?.ok!==true||d.listingId!==item.id||d.fingerprint!==v.fingerprint||d.kind!==kind||!d.photo||!groupIdOK(d.photo.revision)||typeof d.photo.alt!=='string'||!d.photo.alt.trim()||d.photo.alt.length>160||!validCoverWebp(d.webp)||(kind==='option'?(d.photo.slot!==slot||d.photo.label!==label):(!Number.isInteger(d.photo.slot)||d.photo.slot<1||d.photo.slot>5||d.photo.label!==null)))throw Error();
+      const img=coverImage(d.webp,d.photo.alt);await img.decode();if(!alive())return;await fresh();if(!alive())return;target.replaceChildren(node('p',kind==='option'?'Option photo':'Showcase photo'),img);
+     }
+     async function select(index){
+      if(!current()||!buyer.isConnected)return;const n=++optionView,alive=()=>current()&&optionView===n&&buyer.isConnected,o=v.options[index];opt.replaceChildren(node('p','Checking selected option…'));
+      try{await fresh();if(!alive())return;const media=node('div');opt.replaceChildren(node('h6',o.label),node('p',o.pricePence===null?'No planned option price':'£'+(o.pricePence/100).toFixed(2)),node('p',o.available?'Available in draft':'Unavailable in draft'),media);if(o.photo){media.append(node('p','Checking option photo…'));await image('option',index+1,o.label,alive,media);}else media.append(node('p','No option photo'));}catch{if(alive())invalidate();}
+     }
+     if(v.options.length){const buttons=node('div');buttons.append(node('p','Choose an option'));v.options.forEach((o,i)=>buttons.append(postButton('Preview option: '+o.label,()=>void select(i))));buyer.insertBefore(buttons,opt);}else opt.append(node('p',item.pricePence===null?'No planned price':'£'+(item.pricePence/100).toFixed(2)),node('p','No options saved'));
+     if(v.showcaseCount){const button=postButton('Show showcase photo',async()=>{if(!current()||!buyer.isConnected)return;const n=++showcaseView,alive=()=>current()&&showcaseView===n&&buyer.isConnected;
+      show.replaceChildren(node('p','Checking listing-wide showcase photo…'));
+      try{await fresh();if(!alive())return;await image('showcase',0,null,alive,show);}catch{if(alive())invalidate();}});buyer.insertBefore(button,show);}else show.append(node('p','No showcase photo'));
+     panel.append(buyer);
+    }
     panel.append(postButton('Recheck this review',()=>void check(v.fingerprint)),postButton('Close review',()=>{seq++;panel.replaceChildren();open.disabled=false;}));
    }catch{if(current())panel.replaceChildren(node('p','This review could not be verified or the draft changed. Open a fresh review.'));}finally{if(current())open.disabled=false;}
   }
