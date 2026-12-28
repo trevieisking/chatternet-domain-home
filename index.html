@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-PTjb3L8EdC6qnnEfr4KEvhX9+u6VAQp17CBnL38ETdw='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-IIB6CAITS406Y23uubY+eopPrbhYXIApNlCxG0/N5/4='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1866,23 +1866,59 @@ async function prepare(file){
 
 
  const text=(message)=>{status.textContent=message;};
+ // Only an existing opaque Chatternet app grant, scoped to this tab and its original expiry.
+ // No credentials/provider tokens, no cross-origin/localStorage or registration.
+ const tabSessionKey='ct-private-tab-grant-v1',tabChannelName='ct-private-tab-lease-v1';
+ let tabLease=null,tabNonce=null,restoringTab=false;
+ const grantValid=x=>typeof x==='string'&&/^ctd1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(x)&&x.length<=13000;
+ const nonceValid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
+ function closeTabLease(){if(tabLease){tabLease.close();tabLease=null;}}
+ function clearTabSession(){closeTabLease();tabNonce=null;try{sessionStorage.removeItem(tabSessionKey);}catch{}}
+ function canKeepTab(){return window.opener===null&&typeof BroadcastChannel==='function';}
+ function keepTabLease(n){
+  closeTabLease();if(!nonceValid(n)||!canKeepTab())return false;
+  try{const c=new BroadcastChannel(tabChannelName);tabLease=c;tabNonce=n;c.onmessage=e=>{if(tabLease!==c||!active()||e.data?.kind!=='probe'||e.data.nonce!==n||!nonceValid(e.data.challenge))return;c.postMessage({kind:'occupied',nonce:n,challenge:e.data.challenge});};return true;}catch{return false;}
+ }
+ function storeTabSession(n=null){
+  if(!canKeepTab()||!active()){clearTabSession();return;}
+  try{const nonce=n??crypto.randomUUID();if(!keepTabLease(nonce))throw Error();sessionStorage.setItem(tabSessionKey,JSON.stringify({grant,expires_at:expires/1000,nonce}));}catch{clearTabSession();}
+ }
+ function readTabSession(){
+  try{const n=performance.getEntriesByType('navigation')[0];if(n?.type!=='reload'||!canKeepTab())return null;
+   const raw=sessionStorage.getItem(tabSessionKey);if(typeof raw!=='string'||raw.length>14000)return null;const x=JSON.parse(raw);
+   if(!x||Object.keys(x).sort().join(',')!=='expires_at,grant,nonce'||!grantValid(x.grant)||!nonceValid(x.nonce)||!Number.isSafeInteger(x.expires_at)||x.expires_at*1000<=Date.now())return null;return x;
+  }catch{return null;}
+ }
+ async function tabUnoccupied(n){
+  if(!canKeepTab())return false;
+  let c;try{c=new BroadcastChannel(tabChannelName);const challenge=crypto.randomUUID();return await new Promise(resolve=>{let occupied=false;const finish=()=>resolve(!occupied);c.onmessage=e=>{if(e.data?.kind==='occupied'&&e.data.nonce===n&&e.data.challenge===challenge)occupied=true;};c.postMessage({kind:'probe',nonce:n,challenge});setTimeout(finish,180);});}catch{return false;}finally{c?.close();}
+ }
+ async function restoreTab(){
+  const saved=readTabSession();if(!saved){clearTabSession();return false;}
+  restoringTab=true;const attempt=++revision;open.disabled=true;text('Checking your existing Chatternet session…');
+  try{if(document.hidden||!await tabUnoccupied(saved.nonce)||attempt!==revision)throw Error();
+   const r=await api('status',{},saved.grant);if(attempt!==revision||document.hidden||r?.ok!==true||r.expires_at!==saved.expires_at)throw Error();
+   signed({ok:true,grant:saved.grant,expires_at:saved.expires_at},saved.nonce);return true;
+  }catch{clearTabSession();reset('Your previous Chatternet session could not be verified. Sign in again.');return false;}
+  finally{restoringTab=false;open.disabled=false;}
+ }
  function reset(message='Signed out. Existing accounts only.'){
-  revision++;grant=null;expires=0;pendingGroup=null;pendingProfile=null;pendingPost=null;clearTimeout(timer);open.hidden=false;out.hidden=true;document.getElementById('welcome-real').hidden=false;clearMember();updateNav(routes.has(location.hash.slice(1))?location.hash.slice(1):'feed');text(message);
+  clearTabSession();revision++;grant=null;expires=0;pendingGroup=null;pendingProfile=null;pendingPost=null;clearTimeout(timer);open.hidden=false;out.hidden=true;document.getElementById('welcome-real').hidden=false;clearMember();updateNav(routes.has(location.hash.slice(1))?location.hash.slice(1):'feed');text(message);
  }
  function active(){
   if(!grant||expires<=Date.now())return false;return true;
  }
  function show(){
-  if(dialog.open||active())return;feedback.textContent='';form.reset();submit.disabled=false;dialog.showModal();email.focus();
+  if(restoringTab||dialog.open||active())return;feedback.textContent='';form.reset();submit.disabled=false;dialog.showModal();email.focus();
  }
  async function api(action,body={},token=null){
   const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...body}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
   if(!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error('Unavailable');return r.json();
  }
- function signed(v){
+ function signed(v,nonce=null){
   if(v?.ok!==true||typeof v.grant!=='string'||!/^ctd1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(v.grant)||v.grant.length>13000||!Number.isSafeInteger(v.expires_at)||v.expires_at*1000<=Date.now())throw Error('Unavailable');
   revision++;grant=v.grant;expires=v.expires_at*1000;clearTimeout(timer);timer=setTimeout(()=>reset('Your Chatternet session has expired. Sign in again.'),Math.max(0,expires-Date.now()));open.hidden=true;out.hidden=false;
-  text('Signed in to Chatternet. Your account is verified.');memberArea.hidden=false;document.getElementById('welcome-real').hidden=true;
+  text('Signed in to Chatternet. Your account is verified.');memberArea.hidden=false;document.getElementById('welcome-real').hidden=true;storeTabSession(nonce);
  }
  open.onclick=show;close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{revision++;form.reset();feedback.textContent='';submit.disabled=false;if(!open.hidden)open.focus({preventScroll:true});else if(active()){const id=pendingGroup,profile=pendingProfile,post=pendingPost;pendingGroup=null;pendingProfile=null;pendingPost=null;if(post)void loadSharedPost(post.groupId,post.postId);else if(id||profile)void loadMember(id?'group':'profile',id??profile);else openSection(currentSection);}});
  form.addEventListener('submit',async e=>{
@@ -1903,10 +1939,10 @@ async function prepare(file){
   try{const v=await api('status',{},token);if(v?.ok!==true||v.expires_at*1000!==expires)throw Error('Unavailable');if(attempt===revision&&privateSettingsView&&active()){await loadPrivateSettings();}else if(attempt===revision&&privateMediaView&&active()){await loadPrivateMedia();}else if(attempt===revision&&notificationView&&active()){await loadNotifications();}else if(attempt===revision&&privateSearchView&&active()){searchPage(false);}else if(attempt===revision&&communityQuizView&&active()){const x=communityQuizView;await loadCommunityQuizzes(x.page,false,x.quizId);}else if(attempt===revision&&communityPollView&&active()){const x=communityPollView;await loadCommunityPolls(x.page,false,x.pollId,x.replies,x.expected);}else if(attempt===revision&&chatView&&active()){const x=chatView;await loadChat(x.kind,x.threadId,x.messageId,false,x.query,x.focusId,x.trail);}else if(attempt===revision&&rosterView&&active()){const x=rosterView;await loadRoster(x.groupId,x.query,x.page,false);}else if(attempt===revision&&feedView&&active()){const x=feedView;await loadGroupFeed(x.groupId,x.query,x.page,false);}else if(attempt===revision&&groupView&&active()){const x=groupView;await loadMember('group',x.id);}else if(attempt===revision&&profileView&&active()){const x=profileView;await loadMember(x.kind,x.id);}else if(attempt===revision&&commentView&&active()){const x=commentView;await loadComments(x.groupId,x.postId,x.back,x.page);}else if(attempt===revision&&quizView&&active()){await loadQuizzes(quizView.groupId,false);}else if(attempt===revision&&pollView&&active()){const x=pollView;if(x.kind==='replies')await loadPollReplies(x.groupId,x.pollId,x.page,false);else await loadGroupPolls(x.groupId,false);}else if(attempt===revision&&postView&&active()){const x=postView;await loadSharedPost(x.groupId,x.postId,x.back);}else if(attempt===revision&&privateWriterView&&active()){await loadWriter('personal',null,true);}else if(attempt===revision&&communityBlogView&&active()){const b=communityBlogView;await loadCommunityBlogs(b.page,false,b.blogId,b.query,b.filter);}else if(attempt===revision&&reportView&&active()){const x=reportView;await loadReports(x.after,x.ownerAfter);}else if(attempt===revision&&legacyFeedView&&active())await loadMember('feed');}
   catch{if(attempt===revision)reset('Your Chatternet session is no longer available. Sign in again.');}finally{checking=false;}
  }
- window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
+ window.addEventListener('pageshow',e=>{if(e.persisted){if(active()&&tabNonce)keepTabLease(tabNonce);void recheck();}});
  function hideChat(){closeChatFind();if(privateSettingsView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}if(privateMediaView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}if(notificationView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}closePrivateSearch();if(privateSearchView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}closeCommunityQuizDialog();if(communityQuizView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}closeCommunityPollDialog();if(communityPollView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}clearLocalVideo();closePhoto();if(privateWriterView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}closeBlogDialog();if(communityBlogView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}resetReportEditor();if(reportView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearCreateMenu();resetCommentEditor();if(commentView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}resetPostControls();if(quizDialog.open)quizDialog.close();if(quizView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}if(pollDialog.open)pollDialog.close();if(pollView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearProfileEdit();clearLegacy();resetCover();clearShare();if(chatView||rosterView||feedView||groupView||profileView||legacyFeedView||postView){if(pinDialog.open)pinDialog.close();if(feedDialog.open)feedDialog.close();if(rosterDialog.open)rosterDialog.close();viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void recheck();else hideChat();});
- window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();if(leaveDialog.open)leaveDialog.close();if(ownerDialog.open)ownerDialog.close();if(joinDialog.open)joinDialog.close();hideChat();});
+ window.addEventListener('pagehide',()=>{closeTabLease();if(dialog.open)dialog.close();if(leaveDialog.open)leaveDialog.close();if(ownerDialog.open)ownerDialog.close();if(joinDialog.open)joinDialog.close();hideChat();});
  function enterGroupLink(){const entry=new URL(location.href),post=/^#group-post=([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(entry.hash);if(post&&groupIdOK(post[1])&&groupIdOK(post[2])){history.replaceState(null,'',location.pathname);pendingGroup=pendingProfile=null;pendingPost=null;if(active())void loadSharedPost(post[1],post[2]);else{pendingPost={groupId:post[1],postId:post[2]};show();feedback.textContent='Sign in with a current account to open this post.';}return;}if(entry.hash.startsWith('#group-post=')){pendingPost=pendingGroup=pendingProfile=null;history.replaceState(null,'',location.pathname);text('This post link is not valid.');return;}const match=/^#(group|profile)=([0-9a-f-]{36})$/.exec(entry.hash);
   if(match&&groupIdOK(match[2])){const kind=match[1],id=match[2];history.replaceState(null,'',location.pathname);pendingGroup=null;pendingProfile=null;pendingPost=null;if(active()){void loadMember(kind,id);}else{if(kind==='group')pendingGroup=id;else pendingProfile=id;show();feedback.textContent='Sign in with a current account to open this '+kind+'.';}}
   else if(entry.hash.startsWith('#group=')||entry.hash.startsWith('#profile=')){pendingGroup=null;pendingProfile=null;pendingPost=null;history.replaceState(null,'',location.pathname);text('This link is not valid.');}
@@ -1968,7 +2004,7 @@ async function prepare(file){
  document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const section=a.getAttribute('href').slice(1);if(!routes.has(section))return;e.preventDefault();if(phone.open)phone.close();closeTools();if(location.hash!=='#'+section)history.pushState(null,'','#'+section);openSection(section);});
  window.addEventListener('popstate',()=>{const section=location.hash.slice(1);if(routes.has(section))openSection(section);});
 
- window.addEventListener('hashchange',enterGroupLink);const initial=location.hash.slice(1);if(routes.has(initial))updateNav(initial);enterGroupLink();
+ window.addEventListener('hashchange',()=>{if(!restoringTab)enterGroupLink();});const initial=location.hash.slice(1);if(routes.has(initial))updateNav(initial);void (async()=>{const restored=await restoreTab();enterGroupLink();if(restored&&routes.has(location.hash.slice(1)))openSection(location.hash.slice(1));else if(restored&&!groupView&&!profileView&&!postView)openSection(currentSection);})();
 
 })();
 </script>
