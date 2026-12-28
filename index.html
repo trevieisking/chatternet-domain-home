@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-JtVmGgSj4okXhU7n1jF48JDiUQz4uyt3onF9LAMt2ec='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ns2R4aWZM+QsUQPvncW/ENa7C6tVyzxGqdAcrvK/03g='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -888,9 +888,10 @@ html.community-preview-doc,body{background:var(--bg)}
  for(const [g,list]of groups)for(let i=0;i<list.length;i+=25){const batch=list.slice(i,i+25);if(!batch.every(samePostControl))continue;try{const r=await api('group-engagement-read',{groupId:g,postIds:batch.map(x=>x.id)},batch[0].token);if(r?.ok!==true||r.data?.groupId!==g||!groupIdOK(r.data.membershipRevision)||!Array.isArray(r.data.items)||r.data.items.length!==batch.length)throw Error('Unavailable');batch.forEach((x,j)=>paintEngagement(x,r.data.items[j],r.data.membershipRevision));}catch{}
  if(!batch.every(samePostControl))continue;try{const c=await api('group-comment-count',{groupId:g,postIds:batch.map(x=>x.id)},batch[0].token);if(c?.ok!==true||c.data?.groupId!==g||!groupIdOK(c.data.membershipRevision)||c.data.items?.length!==batch.length)throw Error('Unavailable');batch.forEach((x,j)=>{const item=c.data.items[j];if(samePostControl(x)&&item.id===x.id&&Number.isSafeInteger(item.count)&&item.count>=0){x.comment.hidden=false;x.commentCount.textContent=String(item.count);x.comment.title='Comments · '+item.count;}});}catch{}
  }});}
- let reportDraft=null,reportView=null,reportBusy=false;
+ let reportDraft=null,reportView=null,reportBusy=false,reportDiscard=null;
  const reportDialog=document.getElementById('report-overlay'),reportForm=document.getElementById('report-form'),reportReason=document.getElementById('report-reason'),reportDate=document.getElementById('report-date'),reportNote=document.getElementById('report-note'),reportName=document.getElementById('report-name'),reportContact=document.getElementById('report-contact'),reportConfirm=document.getElementById('report-confirm'),reportMessage=document.getElementById('report-message'),reportSave=document.getElementById('report-save'),reportCancel=document.getElementById('report-cancel');
- function resetReportEditor(){reportDraft=null;reportBusy=false;reportForm.reset();reportMessage.textContent='';reportSave.disabled=reportCancel.disabled=false;if(reportDialog.open)reportDialog.close();}
+ function closeReportDiscard(){if(!reportDiscard)return;const d=reportDiscard;reportDiscard=null;if(d.open)d.close();d.replaceChildren();d.remove();}
+ function resetReportEditor(){closeReportDiscard();reportDraft=null;reportBusy=false;reportForm.reset();reportMessage.textContent='';reportSave.disabled=reportCancel.disabled=false;if(reportDialog.open)reportDialog.close();}
  function reportTargetOK(data,x){return data?.groupId===x.g&&data.postId===x.id&&groupIdOK(data.membershipRevision)&&/^[a-f0-9]{64}$/.test(data.version??'');}
  async function reportMenuCheck(x){
   if(!samePostControl(x)||!x.menu.d.open||x.reportChecking)return;
@@ -902,11 +903,21 @@ html.community-preview-doc,body{background:var(--bg)}
  async function openReport(x){
   if(!samePostControl(x)||reportDialog.open)return;
   try{const r=await api('group-report-target',{groupId:x.g,postId:x.id},x.token);if(!samePostControl(x)||r?.ok!==true||!reportTargetOK(r.data,x))throw Error('Unavailable');
-   resetReportEditor();reportDraft={x,target:r.data,requestId:crypto.randomUUID()};reportDate.max=new Date().toISOString().slice(0,10);reportDate.value=reportDate.max;reportDialog.showModal();reportReason.focus({preventScroll:true});
+   resetReportEditor();reportDraft={x,target:r.data,requestId:crypto.randomUUID()};reportDate.max=new Date().toISOString().slice(0,10);reportDate.value=reportDate.max;reportDraft.initialDate=reportDate.value;reportDialog.showModal();reportReason.focus({preventScroll:true});
   }catch{if(samePostControl(x))memberFeedback.textContent='This post cannot be reported with your current access.';}
  }
- reportCancel.onclick=()=>{if(!reportBusy)resetReportEditor();};
- reportDialog.addEventListener('cancel',e=>{e.preventDefault();if(!reportBusy)resetReportEditor();});
+ function requestReportClose(){
+  if(reportBusy||reportDiscard||!reportDialog.open)return;const candidate=reportDraft;
+  if(!candidate||!samePostControl(candidate.x)){resetReportEditor();return;}
+  if(!reportReason.value&&reportDate.value===candidate.initialDate&&!reportNote.value&&!reportName.value&&!reportContact.value&&!reportConfirm.checked){resetReportEditor();return;}
+  const d=node('dialog'),shell=node('div'),footer=node('div'),note=node('p');d.className='account-overlay';d.setAttribute('aria-label','Discard unfinished report?');shell.className='account-shell';footer.className='account-bottom';note.setAttribute('role','status');reportDiscard=d;
+  shell.append(node('h2','Discard unfinished report?'),node('p','Discarding does not send a report. If you already tried to submit, check Reports for a receipt.'),note);
+  const keep=postButton('Keep editing',async()=>{if(reportDiscard!==d||reportDraft!==candidate||!samePostControl(candidate.x)||keep.disabled)return;keep.disabled=true;note.textContent='Checking current access…';try{const r=await api('group-report-target',{groupId:candidate.x.g,postId:candidate.x.id},candidate.x.token);if(reportDiscard!==d||reportDraft!==candidate||!samePostControl(candidate.x))return;if(r?.ok!==true||!reportTargetOK(r.data,candidate.x)||r.data.version!==candidate.target.version||r.data.membershipRevision!==candidate.target.membershipRevision)throw Error();closeReportDiscard();reportCancel.focus({preventScroll:true});}catch{if(reportDiscard===d){resetReportEditor();memberFeedback.textContent='The post or your access changed. No new report was sent.';}}});
+  const discard=postButton('Discard unfinished report',()=>{if(reportDiscard===d)resetReportEditor();});footer.append(keep,discard);shell.append(footer);d.append(shell);document.body.append(d);
+  d.addEventListener('cancel',e=>{e.preventDefault();keep.click();});d.showModal();keep.focus({preventScroll:true});
+ }
+ reportCancel.onclick=requestReportClose;
+ reportDialog.addEventListener('cancel',e=>{e.preventDefault();requestReportClose();});
  reportForm.onsubmit=async e=>{e.preventDefault();const d=reportDraft;if(!d||reportBusy||!samePostControl(d.x)||!reportConfirm.checked)return;reportBusy=true;reportSave.disabled=reportCancel.disabled=true;reportMessage.textContent='Checking your report…';
   const still=()=>reportDraft===d&&reportDialog.open&&samePostControl(d.x);
   try{const r=await api('group-report-submit',{...d.target,requestId:d.requestId,reason:reportReason.value,issueDate:reportDate.value,note:reportNote.value.trim(),name:reportName.value.trim(),contact:reportContact.value.trim(),confirmed:true},d.x.token);
