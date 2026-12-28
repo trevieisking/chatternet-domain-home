@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. The rebuilt site is available as a public prototype.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-devWysuvdP12cwNKsB5+KTjtim1L9RN1+wvPDdu2hLc='; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Chatternet is available as a public prototype.">
 
@@ -17,6 +17,15 @@
 *{box-sizing:border-box}html{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#f7f4ff}body{margin:0}header{padding:1rem 1.25rem;border-bottom:1px solid var(--line);background:#fdfaff}header .identity{max-width:64rem;margin:auto;display:flex;align-items:center;gap:.65rem;font-weight:750}.mark{display:grid;place-items:center;width:2.05rem;height:2.05rem;border-radius:.68rem;background:var(--purple);color:white;font-size:1rem}main{max-width:64rem;margin:auto;padding:clamp(2rem,7vw,6rem) 1.25rem}.status{display:inline-flex;align-items:center;gap:.5rem;background:#def5e9;color:var(--green);padding:.35rem .7rem;border-radius:2rem;font-weight:700}.status::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--green)}h1{font-size:clamp(2.15rem,7vw,4.25rem);line-height:1.02;letter-spacing:-.045em;max-width:15ch;margin:.9em 0 .35em}.intro{max-width:51ch;color:var(--mute);font-size:clamp(1.05rem,3vw,1.3rem);line-height:1.55}.feature-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.85rem;margin-top:2.1rem}.feature-grid article{background:white;border:1px solid var(--line);border-radius:1rem;padding:1rem 1.15rem;min-width:0}.feature-grid article:nth-child(2){border-top:3px solid #4b67b7}.feature-grid article:nth-child(1){border-top:3px solid #7860c0}.feature-grid article:nth-child(3){border-top:3px solid #348169}.feature-grid h2{font-size:1.12rem;margin:.2rem 0}.feature-grid p,.note{margin:.45rem 0;color:var(--mute);line-height:1.5}.note{margin-top:1.8rem}footer{border-top:1px solid var(--line);color:var(--mute);padding:1.25rem;max-width:64rem;margin:auto}
 .skip-link{position:absolute;inset-block-start:.5rem;inset-inline-start:.5rem;z-index:2;transform:translateY(calc(-100% - 1rem));background:white;color:var(--purple);padding:.65rem 1rem;border-radius:.5rem}.skip-link:focus{transform:none;outline:3px solid var(--purple);outline-offset:2px}
 .demo-link{display:inline-block;background:var(--purple);color:white;padding:.7rem 1rem;border-radius:.65rem;font-weight:700;text-decoration:none}.demo-link:focus-visible{outline:3px solid var(--green);outline-offset:4px}
+
+.account-link{font:inherit;border:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:44px;gap:.5rem}.account-link[hidden]{display:none}.account-secondary{background:white;color:var(--purple);border:1px solid var(--purple)}.account-actions{display:flex;gap:.65rem;flex-wrap:wrap}.account-output{margin-block:1.25rem;padding:1rem;border:1px solid var(--line);background:white;border-radius:1rem;color:var(--ink);overflow-wrap:anywhere}
+.account-overlay{box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;inset:0;margin:0;border:0;background:#f7f4ff;color:var(--ink);padding:0;overflow:auto}.account-overlay::backdrop{background:#f7f4ff}.account-shell{min-height:100%;width:min(100%,50rem);margin:auto;padding:clamp(1rem,5vw,2.6rem);display:flex;flex-direction:column;gap:1rem}.account-shell h2{font-size:clamp(1.65rem,4vw,2.5rem);margin:0}.account-shell label{font-weight:700}.account-shell input,.account-shell textarea{width:100%;font:inherit;padding:.85rem;border:1px solid var(--line);border-radius:.55rem;color:var(--ink);background:white;min-width:0;box-sizing:border-box}.account-shell input:focus-visible,.account-shell textarea:focus-visible,.account-link:focus-visible{outline:3px solid var(--green);outline-offset:3px}.account-shell .account-bottom{margin-top:auto;display:flex;gap:.75rem;flex-wrap:wrap;padding-block:1rem;border-top:1px solid var(--line)}.account-shell .account-bottom>*{flex:1;min-width:min(11rem,100%)}.account-shell p{line-height:1.5;color:var(--mute)}.account-shell #account-feedback{color:var(--ink);min-height:1.5em}
+
+#member-area{margin-top:1rem}#member-area[hidden]{display:none}#member-output{display:flex;flex-direction:column;gap:.7rem}#member-output h2{margin:.7rem 0}#member-output .member-card{border:1px solid var(--line);background:white;border-radius:.65rem;padding:.85rem;overflow-wrap:anywhere}#member-output .member-card p{white-space:pre-wrap;margin:.5rem 0}#member-output .account-link{align-self:flex-start;max-width:100%;overflow-wrap:anywhere}
+
+#group-owner-fields{min-width:0;border:0;padding:0;margin:0;display:grid;gap:.5rem}#group-owner-fields[hidden]{display:none}#group-owner-fields input,#group-owner-fields textarea,#group-owner-fields select{width:100%;max-width:100%;min-width:0;font:inherit;padding:.65rem;box-sizing:border-box;border:1px solid #aab3cd;border-radius:.5rem}
+
+#group-join-fields{display:grid;gap:.65rem;min-width:0}#group-join-fields input:not([type=checkbox]),#group-join-fields textarea,#group-join-fields select{width:100%;max-width:100%;min-width:0;font:inherit;padding:.65rem;box-sizing:border-box;border:1px solid #aab3cd;border-radius:.5rem}
 </style>
 </head>
 <body>
@@ -32,8 +41,299 @@
 <article><h2>Keep in touch</h2><p>Pick up conversations in one place.</p></article>
 </section>
 <p class="note">We’re testing the rebuilt site before opening it to new members. Sign-up isn’t open yet.</p>
-<p><a class="demo-link" href="https://trevieisking.github.io/chatternet-rehearsal-pages/social-preview.html#home">Open the Chatternet prototype</a></p>
-<p>The prototype uses fictional content. No sign-in, real posts or uploads are connected.</p>
+<div class="account-actions"><a class="demo-link account-link" href="https://trevieisking.github.io/chatternet-rehearsal-pages/social-preview.html#home">Open the Chatternet prototype</a><button id="account-open" class="demo-link account-link" type="button">Sign in</button><button id="account-out" class="demo-link account-link account-secondary" type="button" hidden>Sign out</button></div><section class="account-output" aria-label="Account"><p id="account-status" role="status" aria-live="polite">Signed out. Existing accounts only.</p></section>
+<section id="member-area" class="account-output" aria-label="Member pages" hidden><div class="account-actions"><button id="member-feed" class="demo-link account-link account-secondary" type="button">Feed</button><button id="member-groups" class="demo-link account-link account-secondary" type="button">Groups</button><button id="member-personal" class="demo-link account-link account-secondary" type="button">My posts</button><button id="member-own-profile" class="demo-link account-link account-secondary" type="button">My profile</button><button type="button" id="member-chat" class="demo-link account-link account-secondary">Messages</button><button id="member-managed" class="demo-link account-link account-secondary" type="button">Manage my groups</button><button id="member-discover" class="demo-link account-link account-secondary" type="button">Discover groups</button></div><p id="member-feedback" role="status"></p><div id="member-output"></div></section><p>The original design prototype uses fictional content. Signed-in members can read their permitted Feed and Groups here. Eligible existing writers can manage their own private or group text posts. Uploads and other member features are still being connected.</p>
 </main>
 <footer>Chatternet is part of Chatterfriends.</footer>
+<dialog id="account-overlay" class="account-overlay" aria-labelledby="account-title"><form id="account-form" class="account-shell"><h2 id="account-title">Sign in to Chatternet</h2><p>Use your existing account. Registration is closed.</p><label for="account-email">Email address</label><input id="account-email" type="email" name="email" maxlength="254" autocomplete="username" required><label for="account-password">Password</label><input id="account-password" type="password" name="password" maxlength="128" autocomplete="current-password" required><p id="account-feedback" role="status" aria-live="polite"></p><div class="account-bottom"><button class="demo-link account-link account-secondary" id="account-cancel" type="button">Cancel</button><button class="demo-link account-link" id="account-submit" type="submit">Sign in</button></div></form></dialog>
+<dialog id="signout-overlay" class="account-overlay" aria-labelledby="signout-title"><div class="account-shell"><h2 id="signout-title">Sign out of Chatternet?</h2><p>Your Stream Bandit account stays signed in independently.</p><div class="account-bottom"><button id="signout-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button id="signout-confirm" class="demo-link account-link" type="button">Sign out</button></div></div></dialog>
+<dialog id="writer-overlay" class="account-overlay" aria-labelledby="writer-title"><form id="writer-form" class="account-shell"><h2 id="writer-title">Create post</h2><label id="writer-body-label" for="writer-body">Post text</label><textarea id="writer-body" maxlength="2000" rows="7"></textarea><p id="writer-note" role="status"></p><div class="account-bottom"><button id="writer-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button id="writer-save" class="demo-link account-link" type="submit">Save post</button></div></form></dialog><dialog id="leave-overlay" class="account-overlay" aria-labelledby="leave-title"><div class="account-shell"><h2 id="leave-title">Leave group</h2><p id="leave-note" role="status"></p><div class="account-bottom"><button id="leave-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button id="leave-confirm" class="demo-link account-link" type="button" disabled>Confirm leave</button></div></div></dialog><dialog id="group-owner-overlay" class="account-overlay" aria-labelledby="group-owner-title"><form id="group-owner-form" class="account-shell"><h2 id="group-owner-title">Manage group</h2><fieldset id="group-owner-fields"><label for="group-owner-name">Group name</label><input id="group-owner-name" maxlength="60" required><label for="group-owner-summary">Summary</label><input id="group-owner-summary" maxlength="130"><label for="group-owner-about">About this group</label><textarea id="group-owner-about" maxlength="700" required rows="4"></textarea><label for="group-owner-mode">Joining method</label><select id="group-owner-mode"><option value="request">Request to join</option><option value="join">Open join</option></select><label for="group-owner-rules">Rules (one per line, up to eight)</label><textarea id="group-owner-rules" maxlength="1450" rows="4"></textarea><label for="group-owner-questions">Join questions (one per line, up to six)</label><textarea id="group-owner-questions" maxlength="1090" rows="4"></textarea></fieldset><p id="group-owner-note" role="status"></p><div class="account-bottom"><button id="group-owner-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button id="group-owner-submit" class="demo-link account-link" type="submit">Save group</button></div></form></dialog><dialog id="group-join-overlay" class="account-overlay" aria-labelledby="group-join-title"><form id="group-join-form" class="account-shell"><h2 id="group-join-title">Group request</h2><div id="group-join-fields"></div><p id="group-join-note" role="status"></p><div class="account-bottom"><button id="group-join-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button id="group-join-submit" class="demo-link account-link" type="submit">Confirm</button></div></form></dialog><dialog id="group-roster-overlay" class="account-overlay" aria-labelledby="group-roster-title"><form id="group-roster-form" class="account-shell"><h2 id="group-roster-title">Search group members</h2><label for="group-roster-query">Visible member name</label><input id="group-roster-query" maxlength="100"><p>Only names you already have permission to see are searchable.</p><div class="account-bottom"><button id="group-roster-cancel" class="demo-link account-link account-secondary" type="button">Cancel</button><button class="demo-link account-link" type="submit">Search</button></div></form></dialog><dialog id="group-feed-overlay" class="account-overlay" aria-labelledby="group-feed-title"><form id="group-feed-form" class="account-shell"><h2 id="group-feed-title">Search and sort group posts</h2><label for="group-feed-query">Search post text</label><input id="group-feed-query" maxlength="100"><label id="group-feed-order-label" for="group-feed-order">Group order<select id="group-feed-order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label><div class="account-actions"><button type="button" id="group-feed-cancel">Cancel</button><button type="submit">Apply</button></div></form></dialog><dialog id="group-pin-overlay" class="account-overlay" aria-labelledby="group-pin-title"><form id="group-pin-form" class="account-shell"><h2 id="group-pin-title">Pin group announcement?</h2><p id="group-pin-text"></p><div class="account-actions"><button type="button" id="group-pin-cancel">Cancel</button><button type="submit" id="group-pin-confirm">Confirm pin</button></div></form></dialog><dialog id="group-share-overlay" class="account-overlay" aria-labelledby="group-share-title"><div class="account-shell"><h2 id="group-share-title">Share group</h2><label id="group-share-label" for="group-share-link">Private group link</label><input id="group-share-link" type="text" readonly autocomplete="off"><p id="group-share-status" role="status"></p><div class="account-actions"><button id="group-share-cancel" type="button">Close</button><button id="group-share-copy" type="button">Copy group link</button></div></div></dialog><script>(()=>{'use strict';
+ const endpoint='https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in';
+ const dialog=document.getElementById('account-overlay'),form=document.getElementById('account-form'),open=document.getElementById('account-open'),close=document.getElementById('account-cancel'),email=document.getElementById('account-email'),password=document.getElementById('account-password'),submit=document.getElementById('account-submit'),feedback=document.getElementById('account-feedback'),status=document.getElementById('account-status'),out=document.getElementById('account-out'),outDialog=document.getElementById('signout-overlay'),confirm=document.getElementById('signout-confirm'),keep=document.getElementById('signout-cancel');
+ const memberArea=document.getElementById('member-area'),memberOutput=document.getElementById('member-output'),memberFeedback=document.getElementById('member-feedback'),feedButton=document.getElementById('member-feed'),groupsButton=document.getElementById('member-groups'),personalButton=document.getElementById('member-personal'),writerDialog=document.getElementById('writer-overlay'),writerForm=document.getElementById('writer-form'),writerTitle=document.getElementById('writer-title'),writerBody=document.getElementById('writer-body'),writerBodyLabel=document.getElementById('writer-body-label'),writerNote=document.getElementById('writer-note'),writerSave=document.getElementById('writer-save'),writerCancel=document.getElementById('writer-cancel');
+ let grant=null,expires=0,timer=null,revision=0,checking=false,viewGeneration=0,writeDraft=null,chatView=null,leaveDraft=null,groupOwnerDraft=null,joinDraft=null,rosterView=null,rosterSearch=null,feedView=null,feedEdit=null,pinEdit=null,groupView=null,profileView=null,shareView=null,pendingGroup=null,pendingProfile=null;
+ const leaveDialog=document.getElementById('leave-overlay'),leaveTitle=document.getElementById('leave-title'),leaveNote=document.getElementById('leave-note'),leaveConfirm=document.getElementById('leave-confirm'),leaveCancel=document.getElementById('leave-cancel');
+ const ownerDialog=document.getElementById('group-owner-overlay'),ownerForm=document.getElementById('group-owner-form'),ownerTitle=document.getElementById('group-owner-title'),ownerNote=document.getElementById('group-owner-note'),ownerFields=document.getElementById('group-owner-fields'),ownerName=document.getElementById('group-owner-name'),ownerSummary=document.getElementById('group-owner-summary'),ownerAbout=document.getElementById('group-owner-about'),ownerMode=document.getElementById('group-owner-mode'),ownerRules=document.getElementById('group-owner-rules'),ownerQuestions=document.getElementById('group-owner-questions'),ownerSubmit=document.getElementById('group-owner-submit'),ownerCancel=document.getElementById('group-owner-cancel');
+ const joinDialog=document.getElementById('group-join-overlay'),joinForm=document.getElementById('group-join-form'),joinTitle=document.getElementById('group-join-title'),joinFields=document.getElementById('group-join-fields'),joinNote=document.getElementById('group-join-note'),joinSubmit=document.getElementById('group-join-submit'),joinCancel=document.getElementById('group-join-cancel');
+ const rosterDialog=document.getElementById('group-roster-overlay'),rosterForm=document.getElementById('group-roster-form'),rosterQuery=document.getElementById('group-roster-query'),rosterCancel=document.getElementById('group-roster-cancel');
+ const feedDialog=document.getElementById('group-feed-overlay'),feedForm=document.getElementById('group-feed-form'),feedQuery=document.getElementById('group-feed-query'),feedOrder=document.getElementById('group-feed-order'),feedOrderLabel=document.getElementById('group-feed-order-label'),feedCancel=document.getElementById('group-feed-cancel');
+ const pinDialog=document.getElementById('group-pin-overlay'),pinForm=document.getElementById('group-pin-form'),pinTitle=document.getElementById('group-pin-title'),pinText=document.getElementById('group-pin-text'),pinConfirm=document.getElementById('group-pin-confirm'),pinCancel=document.getElementById('group-pin-cancel');
+ const shareTitle=document.getElementById('group-share-title'),shareLabel=document.getElementById('group-share-label');
+ const shareDialog=document.getElementById('group-share-overlay'),shareLink=document.getElementById('group-share-link'),shareCopy=document.getElementById('group-share-copy'),shareCancel=document.getElementById('group-share-cancel'),shareStatus=document.getElementById('group-share-status');
+ const groupIdOK=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
+ function exactGroupLink(id){return groupIdOK(id)?'https://chatternet.co.uk/#group='+id:null;}
+ function clearShare(){shareView=null;shareLink.value='';shareStatus.textContent='';shareCopy.disabled=false;if(shareDialog.open)shareDialog.close();}
+ async function openGroupShare(id){if(!active()||!groupIdOK(id)||groupView?.id!==id||shareDialog.open)return;const token=grant,rev=revision,view=viewGeneration,still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&groupView?.id===id;try{const r=await api('share-group',{groupId:id},token);if(!still())return;if(r?.ok!==true||r.groupId!==id||r.access!=='current-members-only')throw Error('Unavailable');shareView={kind:'group',id,token,rev,view};shareTitle.textContent='Share group';shareLabel.textContent='Private group link';shareCopy.textContent='Copy group link';shareLink.value=exactGroupLink(id);shareStatus.textContent='Only current authorised group members can open this link. It does not grant access.';shareDialog.showModal();shareCopy.focus({preventScroll:true});}catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This group link is unavailable. Check your current access.';}}}
+ async function openOwnProfileShare(){const id=profileView?.own&&profileView.id;if(!active()||!groupIdOK(id)||shareDialog.open)return;const token=grant,rev=revision,view=viewGeneration,still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&profileView?.own&&profileView.id===id;try{const r=await api('share-profile',{},token);if(!still())return;if(r?.ok!==true||r.profileId!==id||r.access!=='current-profile-permissions')throw Error('Unavailable');shareView={kind:'profile',id,token,rev,view};shareTitle.textContent='Share my profile';shareLabel.textContent='Profile link';shareCopy.textContent='Copy profile link';shareLink.value='https://chatternet.co.uk/#profile='+id;shareStatus.textContent='This link does not change your profile privacy. Only people with current permission can open it.';shareDialog.showModal();shareCopy.focus({preventScroll:true});}catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This profile link is unavailable. Check your current access.';}}}
+ shareCancel.onclick=()=>shareDialog.close();shareDialog.onclose=()=>{shareView=null;shareLink.value='';shareStatus.textContent='';shareCopy.disabled=false;};
+ shareCopy.onclick=async()=>{const x=shareView;if(!x||shareCopy.disabled)return;const still=()=>active()&&!document.hidden&&shareDialog.open&&shareView===x&&grant===x.token&&revision===x.rev&&viewGeneration===x.view&&(x.kind==='group'?groupView?.id===x.id:profileView?.own&&profileView.id===x.id);if(!still())return;shareCopy.disabled=true;try{const r=x.kind==='group'?await api('share-group',{groupId:x.id},x.token):await api('share-profile',{},x.token);if(!still())return;if(r?.ok!==true||(x.kind==='group'?r.groupId!==x.id||r.access!=='current-members-only':r.profileId!==x.id||r.access!=='current-profile-permissions'))throw Error('Unavailable');const url=x.kind==='group'?exactGroupLink(x.id):'https://chatternet.co.uk/#profile='+x.id;try{await navigator.clipboard.writeText(url);if(still())shareStatus.textContent='Link copied. Access is checked when someone opens it.';}catch{if(still()){shareLink.focus();shareLink.select();shareStatus.textContent='Select and copy this link. Access is checked when someone opens it.';}}}catch{if(still()){clearShare();memberOutput.replaceChildren();memberFeedback.textContent='This link is unavailable. Check your current access.';}}finally{if(still())shareCopy.disabled=false;}};
+ const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text});
+ function clearMember(){clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();chatView=null;viewGeneration++;writeDraft=null;if(writerDialog.open)writerDialog.close();memberOutput.replaceChildren();memberFeedback.textContent='';memberArea.hidden=true;}
+ async function loadMember(kind,id=null){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();chatView=null;writeDraft=null;if(writerDialog.open)writerDialog.close();const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Loading…';
+  groupView=kind==='group'&&groupIdOK(id)?{id}:null;profileView=kind==='my-profile'?{kind,id:null,own:true}:kind==='profile'&&groupIdOK(id)?{kind,id,own:false}:null;
+  const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration;
+  try{const result=kind==='my-profile'?await api('my-profile',{},token):await api('read',{kind,id},token);if(!still())return;if(result?.ok!==true)throw Error('Unavailable');const data=result.data;
+   const addPost=post=>{const article=node('article');article.className='member-card';if(post.title)article.append(node('h3',post.title));article.append(node('p',post.body),node('small',new Date(post.created_at).toLocaleString('en-GB')));if(Array.isArray(post.assets)&&post.assets.length)article.append(node('p',post.assets.length+' attachment reference(s) · file access not connected'));memberOutput.append(article);};
+   if(kind==='feed'){if(!Array.isArray(data))throw Error('Unavailable');memberOutput.append(node('h2','Feed'));data.forEach(addPost);if(!data.length)memberOutput.append(node('p','No posts to show.'));}
+   else if(kind==='groups'){if(!Array.isArray(data))throw Error('Unavailable');memberOutput.append(node('h2','Groups'));for(const group of data){const b=node('button',group.title);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=()=>loadMember('group',group.id);memberOutput.append(b);}if(!data.length)memberOutput.append(node('p','No joined groups to show.'));}
+   else if(kind==='group'){if(!data||data.id!==id||!Array.isArray(data.posts))throw Error('Unavailable');memberOutput.append(node('h2',data.title));const w=node('button','Manage my group posts');w.type='button';w.className='demo-link account-link account-secondary';w.onclick=()=>loadWriter('group',id,true);memberOutput.append(w);const l=node('button','Leave group');l.type='button';l.className='demo-link account-link account-secondary';l.onclick=()=>reviewLeave(id);memberOutput.append(l);const m=node('button','Members');m.type='button';m.className='demo-link account-link account-secondary';m.onclick=()=>loadRoster(id,'',0,true);memberOutput.append(m);const f=node('button','Browse group posts');f.type='button';f.className='demo-link account-link account-secondary';f.onclick=()=>loadGroupFeed(id,'',0,true);memberOutput.append(f);const sh=node('button','Share group');sh.type='button';sh.className='demo-link account-link account-secondary';sh.onclick=()=>openGroupShare(id);memberOutput.append(sh);if(data.profile_id){const b=node('button','View group profile');b.type='button';b.className='demo-link account-link account-secondary';b.onclick=()=>loadMember('profile',data.profile_id);memberOutput.append(b);}data.posts.forEach(addPost);if(!data.posts.length)memberOutput.append(node('p','No posts in this group.'));}
+   else if(kind==='my-profile'){if(!data||!groupIdOK(data.id)||typeof data.name!=='string'||typeof data.about!=='string')throw Error('Unavailable');profileView={kind,id:data.id,own:true};memberOutput.append(node('h2','My profile'),node('h3',data.name),node('p',data.about));const sh=node('button','Share my profile');sh.type='button';sh.className='demo-link account-link account-secondary';sh.onclick=openOwnProfileShare;memberOutput.append(sh,node('p','Your saved profile and current access. Editing and privacy changes remain separately protected.'));}else if(kind==='profile'){if(!data||data.id!==id)throw Error('Unavailable');memberOutput.append(node('h2',data.name),node('p',data.about));}
+   else throw Error('Unavailable');
+   memberFeedback.textContent='';memberOutput.querySelector('h2')?.setAttribute('tabindex','-1');
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This view is unavailable. Check your current access or try again.';}}
+ }
+ async function loadWriter(kind,id,check=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();chatView=null;writeDraft=null;if(writerDialog.open)writerDialog.close();
+  const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking your posting access…';
+  const current=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{
+   if(check){const allowed=await api('writer-check',{kind,id},token);if(allowed?.ok!==true||allowed.kind!==kind||allowed.id!==id||allowed.enabled!==true)throw Error('Unavailable');}
+   if(!current())return;
+   const result=await api('writer-read',{kind,id},token);if(!current())return;if(result?.ok!==true||result.kind!==kind||result.id!==id||!Array.isArray(result.posts))throw Error('Unavailable');
+   memberOutput.append(node('h2',kind==='personal'?'My private posts':'My group text posts'));
+   const add=node('button','Create post');add.type='button';add.className='demo-link account-link';add.onclick=()=>openWriter(kind,id,'create',null,view);memberOutput.append(add);
+   if(kind==='group'){const back=node('button','Back to group');back.type='button';back.className='demo-link account-link account-secondary';back.onclick=()=>loadMember('group',id);memberOutput.append(back);}
+   for(const post of result.posts){const a=node('article');a.className='member-card';a.append(node('p',post.body),node('small',new Date(post.created_at).toLocaleString('en-GB')));const row=node('div');row.className='account-actions';for(const op of ['edit','delete']){const b=node('button',op==='edit'?'Edit post':'Delete post');b.type='button';b.className='demo-link account-link account-secondary';b.onclick=()=>openWriter(kind,id,op,post,view);row.append(b);}a.append(row);memberOutput.append(a);}
+   if(!result.posts.length)memberOutput.append(node('p','No posts to show.'));
+   memberFeedback.textContent='';
+  }catch{if(current()){memberOutput.replaceChildren();memberFeedback.textContent='Posting is not available for this account or group. Existing access has not been changed.';}}
+ }
+ function openWriter(kind,id,op,post,view){
+  if(!active()||view!==viewGeneration||writerDialog.open)return;
+  writeDraft={kind,id,op,postId:post?.id??crypto.randomUUID(),before:post?.body??null,view,revision};
+  writerTitle.textContent=op==='delete'?'Delete this post?':op==='edit'?'Edit your post':'Create a post';
+  writerBody.hidden=writerBodyLabel.hidden=op==='delete';writerBody.required=op!=='delete';writerBody.value=op==='edit'?post.body:'';
+  writerNote.textContent=op==='delete'?'This removes your selected post. It does not remove your account or group.':'Text only. Your existing account and audience permissions apply.';
+  writerSave.textContent=op==='delete'?'Confirm delete':'Save post';writerSave.disabled=false;writerDialog.showModal();(op==='delete'?writerCancel:writerBody).focus({preventScroll:true});
+ }
+ writerCancel.onclick=()=>writerDialog.close();writerDialog.onclose=()=>{writeDraft=null;writerBody.value='';writerNote.textContent='';writerSave.disabled=false;};
+ writerForm.onsubmit=async e=>{e.preventDefault();const x=writeDraft;if(!x||!active()||!writerDialog.open||writerSave.disabled||x.view!==viewGeneration||x.revision!==revision)return;
+  const token=grant,body=x.op==='delete'?null:writerBody.value.trim();if(x.op!=='delete'&&(!body||body.length>2000)){writerNote.textContent='Enter between 1 and 2000 characters.';return;}
+  writerSave.disabled=true;writerNote.textContent='Saving…';
+  const valid=()=>writeDraft===x&&writerDialog.open&&active()&&token===grant&&x.view===viewGeneration&&x.revision===revision;
+  try{const r=await api('write',{kind:x.kind,id:x.id,op:x.op,postId:x.postId,body,before:x.op==='edit'?x.before:null,confirmed:x.op==='delete'},token);if(!valid())return;if(r?.ok!==true||r.kind!==x.kind||r.id!==x.id||r.op!==x.op||r.postId!==x.postId)throw Error('Unavailable');writeDraft=null;writerDialog.close();await loadWriter(x.kind,x.id,false);}
+  catch{if(valid()){writerNote.textContent='Could not verify the change. Retry this same request or reload the posts.';writerSave.disabled=false;}}
+ };
+ async function loadManagedGroups(enable=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();writeDraft=null;if(writerDialog.open)writerDialog.close();chatView=null;
+  const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking your managed groups…';
+  const still=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{if(enable){const ready=await api('group-owner-check',{},token);if(ready?.ok!==true||ready.enabled!==true)throw Error('Unavailable');}if(!still())return;
+   const r=await api('managed-groups',{},token);if(!still())return;if(r?.ok!==true||!Array.isArray(r.data))throw Error('Unavailable');
+   memberOutput.append(node('h2','My managed groups'));
+   const button=(label,action)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=action;return b;};
+   memberOutput.append(button('Create group',()=>openOwnerEditor('create',null,view)));
+   for(const g of r.data){const card=node('article');card.className='member-card';card.append(node('h3',g.title),node('p',g.active?'Active group':'Archived group'));
+    if(g.active){card.append(button('Edit group',()=>openOwnerEditor('edit',g,view)),button('Archive group',()=>openOwnerEditor('archive',g,view)),button('Open group',()=>loadMember('group',g.id)),button('Join requests',()=>loadJoinPage('owner',g.id,'',null,true)));}
+    else card.append(button('Restore group',()=>openOwnerEditor('restore',g,view)));
+    memberOutput.append(card);
+   }if(!r.data.length)memberOutput.append(node('p','No groups created here yet.'));
+   memberFeedback.textContent='';
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Managed groups are unavailable for this account.';}}
+ }
+ async function openOwnerEditor(op,group,view){
+  if(!active()||view!==viewGeneration||ownerDialog.open)return;const token=grant,rev=revision;
+  groupOwnerDraft=null;ownerForm.reset();ownerTitle.textContent=op==='create'?'Create group':op==='edit'?'Edit group':op==='archive'?'Archive group':'Restore group';
+  ownerFields.hidden=['archive','restore'].includes(op);ownerFields.disabled=ownerFields.hidden;ownerSubmit.disabled=true;ownerNote.textContent='Checking saved group…';ownerDialog.showModal();ownerCancel.focus({preventScroll:true});
+  const still=()=>ownerDialog.open&&active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{let g=null;if(group){const r=await api('managed-group',{groupId:group.id},token);if(!still())return;if(r?.ok!==true||r.data?.id!==group.id||r.data.revision!==group.revision)throw Error('Unavailable');g=r.data;}
+   if(!still())return;groupOwnerDraft={op,groupId:g?.id??crypto.randomUUID(),revision:g?.revision??null,token,rev,view};
+   if(g){ownerName.value=g.title;ownerSummary.value=g.summary;ownerAbout.value=g.about;ownerMode.value=g.mode;ownerRules.value=g.rules.join('\n');ownerQuestions.value=g.questions.join('\n');}
+   ownerMode.disabled=op!=='create';ownerQuestions.disabled=ownerMode.value!=='request';
+   ownerNote.textContent=op==='archive'?'Archive '+g.title+'? Existing posts and memberships remain preserved.':op==='restore'?'Restore '+g.title+'? Previous posting permissions are not automatically restored.':'Create or edit your own group. Joining and approval controls remain separate.';
+   ownerSubmit.textContent=op==='archive'?'Confirm archive':op==='restore'?'Confirm restore':'Save group';ownerSubmit.disabled=false;
+   if(!ownerFields.hidden)ownerName.focus({preventScroll:true});
+  }catch{if(still())ownerNote.textContent='The saved group could not be verified. Reload managed groups and try again.';}
+ }
+ ownerMode.onchange=()=>{ownerQuestions.disabled=ownerMode.value!=='request';if(ownerQuestions.disabled)ownerQuestions.value='';};
+ ownerCancel.onclick=()=>ownerDialog.close();ownerDialog.onclose=()=>{groupOwnerDraft=null;ownerForm.reset();ownerSubmit.disabled=true;ownerNote.textContent='';};
+ ownerForm.onsubmit=async e=>{e.preventDefault();const x=groupOwnerDraft;if(!x||!ownerDialog.open||ownerSubmit.disabled||!active()||x.token!==grant||x.rev!==revision||x.view!==viewGeneration)return;
+  ownerSubmit.disabled=true;ownerNote.textContent='Saving…';const lines=v=>v.split(/\r?\n/).map(y=>y.trim()).filter(Boolean),fields={title:ownerName.value.trim(),summary:ownerSummary.value.trim(),about:ownerAbout.value.trim(),rules:lines(ownerRules.value),questions:lines(ownerQuestions.value)};
+  const still=()=>groupOwnerDraft===x&&ownerDialog.open&&active()&&grant===x.token&&revision===x.rev&&viewGeneration===x.view;
+  try{const action=x.op==='create'?'group-create':x.op==='edit'?'group-save':'group-archive',payload=x.op==='create'?{groupId:x.groupId,...fields,mode:ownerMode.value}:x.op==='edit'?{groupId:x.groupId,revision:x.revision,...fields}:{groupId:x.groupId,revision:x.revision,archived:x.op==='archive',confirmed:true};
+   const r=await api(action,payload,x.token);if(!still())return;if(r?.ok!==true||typeof r.data!=='string')throw Error('Unavailable');groupOwnerDraft=null;ownerDialog.close();await loadManagedGroups(false);
+  }catch{if(still()){ownerSubmit.disabled=false;ownerNote.textContent='Could not verify this update. Check your fields or reopen this group.';}}
+ };
+ document.getElementById('member-managed').onclick=()=>loadManagedGroups(true);
+ async function loadJoinPage(kind,groupId=null,query='',after=null,enable=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();writeDraft=null;if(writerDialog.open)writerDialog.close();chatView=null;
+  const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking group access…';
+  const still=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{if(enable){const ok=await api('group-join-check',{},token);if(ok?.ok!==true||ok.enabled!==true)throw Error('Unavailable');}if(!still())return;
+   const action=kind==='discover'?'discover-groups':kind==='mine'?'my-group-requests':'group-owner-requests',payload=kind==='discover'?{query,after}:kind==='mine'?{}:{groupId};
+   const r=await api(action,payload,token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');
+   const button=(label,fn)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=fn;return b;};
+   memberOutput.append(node('h2',kind==='discover'?'Discover groups':kind==='mine'?'My join requests':'Group join requests'));
+   if(kind==='discover'){memberOutput.append(button('Search groups',()=>openJoinOverlay('search',{query},view)),button('My join requests',()=>loadJoinPage('mine')));}
+   else memberOutput.append(button(kind==='owner'?'Back to my groups':'Discover groups',()=>kind==='owner'?loadManagedGroups(false):loadJoinPage('discover')));
+   const items=kind==='discover'?r.data?.items:r.data;if(!Array.isArray(items))throw Error('Unavailable');
+   for(const item of items){const card=node('article');card.className='member-card';card.append(node('h3',kind==='owner'?item.name??'Applicant':item.title),node('p',item.state));
+    if(kind==='discover')card.append(node('p',item.summary),button('View group and join',()=>openJoinOverlay('submit',{groupId:item.id},view)));
+    else if(kind==='mine'){if(item.state!=='archived')card.append(button('Review request',()=>openJoinOverlay('submit',{groupId:item.group_id},view)));card.append(button('Cancel request',()=>openJoinOverlay('cancel',{groupId:item.group_id,requestId:item.id},view)));}
+    else if(item.state==='pending')card.append(button('Review application',()=>openJoinOverlay('decide',{groupId,requestId:item.id},view)));
+    memberOutput.append(card);
+   }
+   if(!items.length)memberOutput.append(node('p','No groups or requests to show.'));
+   if(kind==='discover'&&r.data.more&&items.length)memberOutput.append(button('Next results',()=>loadJoinPage('discover',null,query,items.at(-1).id)));
+   memberFeedback.textContent='';
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Could not verify this group view.';}}
+ }
+ async function openJoinOverlay(op,args,view){
+  if(!active()||joinDialog.open||view!==viewGeneration)return;const token=grant,rev=revision;joinDraft=null;joinFields.replaceChildren();joinNote.textContent='Checking…';joinSubmit.disabled=true;joinTitle.textContent=op==='search'?'Search groups':op==='cancel'?'Cancel join request':op==='submit'?'Review group and join':'Review join application';joinDialog.showModal();joinCancel.focus({preventScroll:true});
+  const still=()=>joinDialog.open&&active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{
+   const field=(label,type='text')=>{const l=node('label',label),i=node(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;l.append(i);joinFields.append(l);return i;};
+   const x={op,...args,token,rev,view,answers:[]};
+   if(op==='search'){x.queryInput=field('Search name or summary');x.queryInput.maxLength=120;x.queryInput.value=args.query;joinNote.textContent='Search available groups; results stay on the page.';joinSubmit.textContent='Search';}
+   if(op==='submit'){
+    const r=await api('group-join-view',{groupId:args.groupId},token);if(!still())return;if(r?.ok!==true||r.data?.id!==args.groupId)throw Error('Unavailable');
+    const g=r.data;joinTitle.textContent=g.title;joinFields.append(node('p',g.summary));if(g.about)joinFields.append(node('p',g.about));for(const rule of g.rules)joinFields.append(node('p','Rule: '+rule));
+    if(['owner','active'].includes(g.state)){joinNote.textContent='You already have access to this group.';joinSubmit.textContent='Open group';x.open=true;}
+    else if(!['visitor','declined','resubmit'].includes(g.state)){joinNote.textContent='Your request is already pending or unavailable. Return to My join requests.';joinSubmit.textContent='Close';x.close=true;}
+    else{x.requestId=crypto.randomUUID();x.policyRevision=g.policyRevision;for(const question of g.questions){const i=field(question,'textarea');i.required=true;i.maxLength=350;x.answers.push(i);}x.agreement=field('I agree to the current group rules','checkbox');x.agreement.required=true;joinNote.textContent='Your membership or request applies to this group only.';joinSubmit.textContent=g.mode==='join'?'Join group':'Submit request';}
+   }
+   if(op==='cancel'){joinNote.textContent='Cancel just this pending request. No other member is affected.';joinSubmit.textContent='Confirm cancel request';}
+   if(op==='decide'){
+    const r=await api('group-request-review',{groupId:args.groupId,requestId:args.requestId},token);if(!still())return;if(r?.ok!==true||r.data?.id!==args.requestId||r.data.groupId!==args.groupId)throw Error('Unavailable');const d=r.data;x.policyRevision=d.policyRevision;for(let i=0;i<d.questions.length;i++){joinFields.append(node('strong',d.questions[i]),node('p',d.answers[i]));}for(const rule of d.rules)joinFields.append(node('p','Rule: '+rule));const label=node('label','Decision'),select=node('select');for(const [value,name] of [['','Choose a decision'],['approve','Approve membership'],['decline','Decline request']]){const o=node('option',name);o.value=value;select.append(o);}select.required=true;label.append(select);joinFields.append(label);x.decision=select;joinNote.textContent='Confirm the decision for this exact application and current rules.';joinSubmit.textContent='Confirm decision';
+   }
+   if(!still())return;joinDraft=x;joinSubmit.disabled=false;
+  }catch{if(still())joinNote.textContent='This request or group is no longer available. Close this overlay and refresh.';}
+ }
+ joinCancel.onclick=()=>joinDialog.close();joinDialog.onclose=()=>{joinDraft=null;joinFields.replaceChildren();joinNote.textContent='';joinSubmit.disabled=true;};
+ joinForm.onsubmit=async e=>{e.preventDefault();const x=joinDraft;if(!x||!joinDialog.open||joinSubmit.disabled||!active()||x.token!==grant||x.rev!==revision||x.view!==viewGeneration)return;
+  if(x.op==='search'){const query=x.queryInput.value.trim();joinDialog.close();await loadJoinPage('discover',null,query);return;}
+  if(x.open){joinDialog.close();await loadMember('group',x.groupId);return;}if(x.close){joinDialog.close();return;}
+  joinSubmit.disabled=true;joinNote.textContent='Saving…';const still=()=>joinDraft===x&&joinDialog.open&&active()&&x.token===grant&&x.rev===revision&&x.view===viewGeneration;
+  try{const action=x.op==='submit'?'group-join-submit':x.op==='cancel'?'group-request-cancel':'group-request-decide',payload=x.op==='submit'?{groupId:x.groupId,requestId:x.requestId,policyRevision:x.policyRevision,agreed:x.agreement.checked,answers:x.answers.map(i=>i.value.trim())}:x.op==='cancel'?{groupId:x.groupId,requestId:x.requestId,confirmed:true}:{groupId:x.groupId,requestId:x.requestId,policyRevision:x.policyRevision,decision:x.decision.value,confirmed:true};
+   const r=await api(action,payload,x.token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');joinDraft=null;joinDialog.close();if(x.op==='submit'&&r.data?.state==='active')await loadMember('groups');else await loadJoinPage(x.op==='decide'?'owner':'mine',x.op==='decide'?x.groupId:null);
+  }catch{if(still()){joinSubmit.disabled=false;joinNote.textContent='Could not verify this change. The request or rules may have changed; reopen the group if needed.';}}
+ };
+ document.getElementById('member-discover').onclick=()=>loadJoinPage('discover',null,'',null,true);
+ function clearRoster(){groupView=null;profileView=null;clearShare();pinEdit=null;if(pinDialog.open)pinDialog.close();feedView=null;feedEdit=null;if(feedDialog.open)feedDialog.close();rosterView=null;rosterSearch=null;if(rosterDialog.open)rosterDialog.close();}
+ async function loadGroupFeed(groupId,query='',page=0,enable=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();writeDraft=null;if(writerDialog.open)writerDialog.close();chatView=null;
+  feedView={groupId,query,page};const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking group access…';
+  const still=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{const r=await api(enable?'group-feed-check':'group-feed-page',enable?{groupId}:{groupId,query,page},token);if(!still())return;if(r?.ok!==true||r.data?.id!==groupId||r.data.page!==page||!Array.isArray(r.data.posts))throw Error('Unavailable');const d=r.data;
+   let pin=null;
+   try{const pr=await api(enable?'group-pin-check':'group-pin-read',{groupId},token);if(!still())return;if(pr?.ok===true&&pr.data?.id===groupId&&pr.data.owner===d.owner&&pr.data.membershipRevision===d.membershipRevision)pin=pr.data;}catch{if(!still())return;}
+   if(!still())return;
+   const button=(label,fn)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=fn;return b;};
+   memberOutput.append(node('h2','Group posts'),button('Back to group',()=>loadMember('group',groupId)),button('Search and sort',()=>{if(!still()||feedDialog.open)return;feedEdit={groupId,query,view,token,rev,d};feedQuery.value=query;feedOrder.value=d.order;feedOrder.disabled=!d.owner;feedOrderLabel.hidden=!d.owner;feedDialog.showModal();feedQuery.focus({preventScroll:true});}),node('p',d.total+' matching posts · '+(d.order==='newest'?'Newest first':'Oldest first')));
+   const reviewPin=(post)=>{if(!still()||!pin?.owner||!pin.pinRevision||pinDialog.open)return;pinEdit={groupId,query,page,token,rev,view,pin,post};pinTitle.textContent=post?'Pin group announcement?':'Clear pinned announcement?';pinText.textContent=post?post.body:'The announcement will no longer be pinned. The post itself stays in the group.';pinConfirm.textContent=post?'Confirm pin':'Confirm clear';pinDialog.showModal();pinCancel.focus({preventScroll:true});};
+   if(pin?.pin){const announcement=node('article');announcement.className='member-card';announcement.append(node('h3','Pinned announcement'),node('p',pin.pin.body));if(pin.owner)announcement.append(button('Clear pin',()=>reviewPin(null)));memberOutput.append(announcement);}
+   else if(!pin)memberOutput.append(node('p','Pinned announcement could not be checked.'));
+   else if(pin.owner)memberOutput.append(node('p','No pinned announcement.'));
+   for(const post of d.posts){const article=node('article');article.className='member-card';article.append(node('p',post.body),node('small',new Date(post.created_at).toLocaleString('en-GB')));if(pin?.owner&&pin.pinRevision&&pin.pin?.id!==post.id)article.append(button('Pin announcement',()=>reviewPin(post)));memberOutput.append(article);}
+   if(!d.posts.length)memberOutput.append(node('p','No posts match this search.'));
+   if(page>0)memberOutput.append(button('Previous page',()=>loadGroupFeed(groupId,query,page-1)));
+   if(d.more)memberOutput.append(button('Next page',()=>loadGroupFeed(groupId,query,page+1)));
+   memberFeedback.textContent='';
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Group posts unavailable. Check your current group access.';}}
+ }
+ pinCancel.onclick=()=>pinDialog.close();pinDialog.onclose=()=>{pinEdit=null;pinText.textContent='';};
+ pinForm.onsubmit=async e=>{e.preventDefault();const x=pinEdit;if(!x||!active()||x.view!==viewGeneration||x.token!==grant||x.rev!==revision)return;pinEdit=null;pinDialog.close();const still=()=>active()&&x.view===viewGeneration&&x.token===grant&&x.rev===revision;try{const check=await api('group-owner-check',{},x.token);if(!still())return;if(check?.ok!==true)throw Error('Unavailable');const r=await api('group-pin-save',{groupId:x.groupId,revision:x.pin.pinRevision,membershipRevision:x.pin.membershipRevision,postId:x.post?.id??null,confirmed:true},x.token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');await loadGroupFeed(x.groupId,x.query,x.page,false);}catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Announcement changed or access expired. Open the group again.';}}};
+ feedCancel.onclick=()=>feedDialog.close();feedDialog.onclose=()=>{feedEdit=null;feedQuery.value='';};
+ feedForm.onsubmit=async e=>{e.preventDefault();const x=feedEdit;if(!x||!active()||x.view!==viewGeneration||x.token!==grant||x.rev!==revision)return;const query=feedQuery.value.trim(),order=feedOrder.value;feedEdit=null;feedDialog.close();if(x.d.owner&&order!==x.d.order){try{const check=await api('group-owner-check',{},x.token);if(!active()||x.view!==viewGeneration||x.token!==grant||x.rev!==revision)return;if(check?.ok!==true)throw Error('Unavailable');const r=await api('group-feed-order',{groupId:x.groupId,revision:x.d.revision,membershipRevision:x.d.membershipRevision,order},x.token);if(!active()||x.view!==viewGeneration||x.token!==grant||x.rev!==revision)return;if(r?.ok!==true)throw Error('Unavailable');}catch{if(active()&&x.view===viewGeneration){memberOutput.replaceChildren();memberFeedback.textContent='Group order changed or access expired. Open the group again.';}return;}}await loadGroupFeed(x.groupId,query,0);};
+ async function loadRoster(groupId,query='',page=0,enable=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();writeDraft=null;if(writerDialog.open)writerDialog.close();chatView=null;
+  rosterView={groupId,query,page};const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking current group membership…';
+  const still=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{const r=await api(enable?'group-roster-check':'group-roster',enable?{groupId}:{groupId,query,page},token);if(!still())return;if(r?.ok!==true||r.data?.id!==groupId||!Array.isArray(r.data.items)||r.data.page!==page)throw Error('Unavailable');const data=r.data;
+   const button=(label,fn)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=fn;return b;};
+   memberOutput.append(node('h2','Group members'),button('Back to group',()=>loadMember('group',groupId)),button('Search members',()=>{if(!still()||rosterDialog.open)return;rosterSearch={groupId,view,token,rev};rosterQuery.value=query;rosterDialog.showModal();rosterQuery.focus({preventScroll:true});}),node('p',data.total+' matching members'));
+   for(const item of data.items){const row=node('article');row.className='member-card';row.append(node('h3',item.name??'Private member'),node('p',(item.role==='owner'?'Group owner':'Member')+(item.self?' · You':'')));memberOutput.append(row);}
+   if(!data.items.length)memberOutput.append(node('p','No members match this search.'));
+   if(page>0)memberOutput.append(button('Previous page',()=>loadRoster(groupId,query,page-1)));
+   if(data.more)memberOutput.append(button('Next page',()=>loadRoster(groupId,query,page+1)));
+   memberFeedback.textContent='';
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This member list is unavailable. Check your current group access.';}}
+ }
+ rosterCancel.onclick=()=>rosterDialog.close();rosterDialog.onclose=()=>{rosterSearch=null;rosterQuery.value='';};
+ rosterForm.onsubmit=async e=>{e.preventDefault();const x=rosterSearch;if(!x||!active()||x.view!==viewGeneration||x.token!==grant||x.rev!==revision)return;const query=rosterQuery.value.trim();rosterDialog.close();await loadRoster(x.groupId,query,0);};
+ async function reviewLeave(groupId){
+  if(!active()||leaveDialog.open)return;const token=grant,rev=revision,view=viewGeneration;
+  leaveDraft=null;leaveTitle.textContent='Leave group';leaveNote.textContent='Checking your membership…';leaveConfirm.disabled=true;leaveDialog.showModal();leaveCancel.focus({preventScroll:true});
+  const still=()=>leaveDialog.open&&active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{const r=await api('group-leave-review',{groupId},token);if(!still())return;if(r?.ok!==true||r.review?.id!==groupId||typeof r.review.revision!=='string')throw Error('Unavailable');leaveDraft={groupId,revision:r.review.revision,token,rev,view};leaveTitle.textContent='Leave '+r.review.title+'?';leaveNote.textContent='This leaves only your own membership. Existing posts, other members and their access are unchanged.';leaveConfirm.disabled=false;}
+  catch{if(still())leaveNote.textContent='This membership cannot be left here. Group owners and unavailable memberships are protected.';}
+ }
+ leaveCancel.onclick=()=>leaveDialog.close();leaveDialog.onclose=()=>{leaveDraft=null;leaveConfirm.disabled=true;leaveNote.textContent='';};
+ leaveConfirm.onclick=async()=>{const x=leaveDraft;if(!x||!leaveDialog.open||!active()||leaveConfirm.disabled||x.token!==grant||x.rev!==revision||x.view!==viewGeneration)return;leaveConfirm.disabled=true;leaveNote.textContent='Leaving group…';
+  const still=()=>leaveDraft===x&&leaveDialog.open&&active()&&x.token===grant&&x.rev===revision&&x.view===viewGeneration;
+  try{const r=await api('group-leave-confirm',{groupId:x.groupId,revision:x.revision,confirmed:true},x.token);if(!still())return;if(r?.ok!==true||r.groupId!==x.groupId)throw Error('Unavailable');leaveDraft=null;leaveDialog.close();await loadMember('groups');}
+  catch{if(still()){leaveDraft=null;leaveNote.textContent='Could not verify the change. Close this overlay and reopen Groups to check your current membership.';}}
+ };
+ async function loadChat(kind,threadId=null,messageId=null,enable=false){
+  if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();chatView={kind,threadId,messageId};writeDraft=null;if(writerDialog.open)writerDialog.close();
+  const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking your conversation access…';
+  const still=()=>active()&&token===grant&&rev===revision&&view===viewGeneration;
+  try{
+   if(enable){const r=await api('chat-check',{},token);if(r?.ok!==true||r.enabled!==true)throw Error('Unavailable');}
+   if(!still())return;const r=await api('chat-read',{kind,threadId,messageId},token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');const data=r.data;
+   const button=(label,action)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=action;memberOutput.append(b);};
+   const card=(x)=>{const a=node('article');a.className='member-card';a.append(node('p',x.body),node('small',new Date(x.created_at).toLocaleString('en-GB')));memberOutput.append(a);return a;};
+   memberOutput.append(node('h2',kind==='inbox'?'Inbox':kind==='sent'?'Sent messages':data.subject));
+   if(kind==='inbox'||kind==='sent') {if(!Array.isArray(data))throw Error('Unavailable');button(kind==='inbox'?'Sent messages':'Inbox',()=>loadChat(kind==='inbox'?'sent':'inbox'));for(const item of data){if(kind==='inbox')button(item.subject,()=>loadChat('thread',item.id));else{card(item);button('Open sent message',()=>loadChat('sent-message',item.thread_id,item.id));}}if(!data.length)memberOutput.append(node('p','No conversations or messages to show.'));}
+   else if(kind==='thread'){if(data.id!==threadId||!Array.isArray(data.messages))throw Error('Unavailable');button('Back to Inbox',()=>loadChat('inbox'));for(const x of data.messages){const a=card(x);if(x.reply_to_id)a.append(node('small','Reply to a message in this conversation'));}}
+   else if(kind==='sent-message'){if(data.id!==messageId||data.thread_id!==threadId)throw Error('Unavailable');button('Back to Sent',()=>loadChat('sent'));button('Open conversation',()=>loadChat('thread',threadId));card(data);}
+   else throw Error('Unavailable');memberFeedback.textContent='';
+  }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This conversation is unavailable. Check your current access.';}}
+ }
+ document.getElementById('member-chat').onclick=()=>loadChat('inbox',null,null,true);
+ feedButton.onclick=()=>loadMember('feed');groupsButton.onclick=()=>loadMember('groups');personalButton.onclick=()=>loadWriter('personal',null,true);document.getElementById('member-own-profile').onclick=()=>loadMember('my-profile');
+
+
+ const text=(message)=>{status.textContent=message;};
+ function reset(message='Signed out. Existing accounts only.'){
+  revision++;grant=null;expires=0;pendingGroup=null;pendingProfile=null;clearTimeout(timer);open.hidden=false;out.hidden=true;clearMember();text(message);
+ }
+ function active(){
+  if(!grant||expires<=Date.now())return false;return true;
+ }
+ function show(){
+  if(dialog.open||active())return;feedback.textContent='';form.reset();submit.disabled=false;dialog.showModal();email.focus();
+ }
+ async function api(action,body={},token=null){
+  const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({action,...body}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
+  if(!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error('Unavailable');return r.json();
+ }
+ function signed(v){
+  if(v?.ok!==true||typeof v.grant!=='string'||!/^ctd1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+$/.test(v.grant)||v.grant.length>13000||!Number.isSafeInteger(v.expires_at)||v.expires_at*1000<=Date.now())throw Error('Unavailable');
+  revision++;grant=v.grant;expires=v.expires_at*1000;clearTimeout(timer);timer=setTimeout(()=>reset('Your Chatternet session has expired. Sign in again.'),Math.max(0,expires-Date.now()));open.hidden=true;out.hidden=false;
+  text('Signed in to Chatternet. Your account is verified.');memberArea.hidden=false;
+ }
+ open.onclick=show;close.onclick=()=>dialog.close();dialog.addEventListener('close',()=>{revision++;form.reset();feedback.textContent='';submit.disabled=false;if(!open.hidden)open.focus({preventScroll:true});else if(active()){const id=pendingGroup,profile=pendingProfile;pendingGroup=null;pendingProfile=null;void loadMember(id?'group':profile?'profile':'feed',id??profile??null);}});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(submit.disabled||!dialog.open||!form.reportValidity())return;const attempt=++revision;submit.disabled=true;feedback.textContent='Signing in…';
+  const creds={email:email.value.trim(),password:password.value};password.value='';
+  try{
+   const v=await api('sign-in',creds);creds.password='';
+   if(attempt!==revision||!dialog.open){if(typeof v?.grant==='string'&&v.grant.startsWith('ctd1.'))try{await api('sign-out',{},v.grant);}catch{}return;}
+   signed(v);dialog.close();out.focus({preventScroll:true});
+  }catch{if(attempt===revision&&dialog.open){feedback.textContent='Sign-in wasn’t accepted. Check your existing account details and try again.';password.focus();}}
+  finally{creds.password='';if(attempt===revision&&dialog.open)submit.disabled=false;}
+ });
+ out.onclick=()=>{if(active()){outDialog.showModal();keep.focus();}};keep.onclick=()=>outDialog.close();outDialog.addEventListener('close',()=>{confirm.disabled=false;if(!out.hidden)out.focus({preventScroll:true});});
+ confirm.onclick=async()=>{if(confirm.disabled||!active())return;const token=grant;confirm.disabled=true;outDialog.close();reset('Signing out…');try{const v=await api('sign-out',{},token);text(v?.ok===true&&v.appRevoked===true?'Signed out of Chatternet.':'Signed out on this device. Server revocation could not be confirmed.');}catch{text('Signed out on this device. Server revocation could not be confirmed.');}open.focus({preventScroll:true});};
+ async function recheck(){
+  if(!grant||checking)return;if(!active()){reset('Your Chatternet session has expired. Sign in again.');return;}
+  const token=grant,attempt=revision;checking=true;
+  try{const v=await api('status',{},token);if(v?.ok!==true||v.expires_at*1000!==expires)throw Error('Unavailable');if(attempt===revision&&chatView&&active()){const x=chatView;await loadChat(x.kind,x.threadId,x.messageId,false);}else if(attempt===revision&&rosterView&&active()){const x=rosterView;await loadRoster(x.groupId,x.query,x.page,false);}else if(attempt===revision&&feedView&&active()){const x=feedView;await loadGroupFeed(x.groupId,x.query,x.page,false);}else if(attempt===revision&&groupView&&active()){const x=groupView;await loadMember('group',x.id);}else if(attempt===revision&&profileView&&active()){const x=profileView;await loadMember(x.kind,x.id);}}
+  catch{if(attempt===revision)reset('Your Chatternet session is no longer available. Sign in again.');}finally{checking=false;}
+ }
+ window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
+ function hideChat(){clearShare();if(chatView||rosterView||feedView||groupView||profileView){if(pinDialog.open)pinDialog.close();if(feedDialog.open)feedDialog.close();if(rosterDialog.open)rosterDialog.close();viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}}
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void recheck();else hideChat();});
+ window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();if(leaveDialog.open)leaveDialog.close();if(ownerDialog.open)ownerDialog.close();if(joinDialog.open)joinDialog.close();hideChat();});
+ function enterGroupLink(){const entry=new URL(location.href),match=/^#(group|profile)=([0-9a-f-]{36})$/.exec(entry.hash);
+  if(match&&groupIdOK(match[2])){const kind=match[1],id=match[2];history.replaceState(null,'',location.pathname);pendingGroup=null;pendingProfile=null;if(active()){void loadMember(kind,id);}else{if(kind==='group')pendingGroup=id;else pendingProfile=id;show();feedback.textContent='Sign in with a current account to open this '+kind+'.';}}
+  else if(entry.hash.startsWith('#group=')||entry.hash.startsWith('#profile=')){pendingGroup=null;pendingProfile=null;history.replaceState(null,'',location.pathname);text('This link is not valid.');}
+  else if(entry.searchParams.get('signin')==='1'){history.replaceState(null,'',location.pathname);show();}
+ }
+ window.addEventListener('hashchange',enterGroupLink);enterGroupLink();
+
+})();
+</script>
 </body></html>
