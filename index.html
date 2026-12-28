@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-YheBP8hV2CBnb0VvV3inPfzrV2u2RHAIe+mNr9gmgi4='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-0AomrM4u0qj4oKCgqw8N7L+8x/v5ZPvXm6OwKAedBeU='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1148,6 +1148,97 @@ async function prepare(file){
  }
  coverForm.onsubmit=e=>{e.preventDefault();void changeCover(false);};coverRemove.onclick=()=>void changeCover(true);coverCancel.onclick=()=>{if(!coverBusy)resetCover();};coverDialog.addEventListener('cancel',e=>{e.preventDefault();if(!coverBusy)resetCover();});
 
+ let communityPollView=null,communityPollDialog=null;
+ function closeCommunityPollDialog(){if(communityPollDialog){const d=communityPollDialog;communityPollDialog=null;if(d.open)d.close();d.remove();}}
+ function clearCommunityPolls(){communityPollView=null;closeCommunityPollDialog();}
+ const privatePollAudience={owner:'Only me'};
+ const pollKinds={single:'Pick one',multiple:'Pick several',typed:'Type an answer'},pollStatuses={open:'Open',closed:'Closed',archived:'Archived'};
+ const ownPollText=(x,n)=>typeof x==='string'&&[...x].length>=1&&[...x].length<=n&&!/[\u0000-\u001f\u007f]/.test(x);
+ const pollOptionsOK=(f,x)=>Array.isArray(x)&&(f==='typed'?x.length===0:Object.hasOwn(pollKinds,f)&&x.length>=2&&x.length<=6&&x.every(v=>ownPollText(v,70))&&new Set(x.map(v=>v.normalize('NFKC').replace(/\s+/gu,' ').toLowerCase())).size===x.length);
+ const pollAnswerOK=(x,p)=>x===null||(p.format==='typed'?ownPollText(x,250):Array.isArray(x)&&x.length>=1&&x.length<=p.options.length&&x.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&n<p.options.length&&(i===0||x[i-1]<n))&&(p.format==='multiple'||x.length===1));
+ function validCommunityPoll(p){
+  return p&&groupIdOK(p.id)&&groupIdOK(p.revision)&&ownPollText(p.prompt,160)&&Object.hasOwn(pollKinds,p.format)&&pollOptionsOK(p.format,p.options)&&Object.hasOwn(privatePollAudience,p.audience)&&Object.hasOwn(pollStatuses,p.status)&&p.own===true&&typeof p.editable==='boolean'&&(!p.editable||p.own&&p.status==='open')&&(p.status!=='archived'||p.own)&&typeof p.afterClose==='boolean'&&pollAnswerOK(p.answer,p)&&(p.voteRevision===null||groupIdOK(p.voteRevision))&&(p.answer===null||p.voteRevision!==null)&&(p.afterClose&&p.status==='open'?p.participants===null&&p.counts===null:Number.isSafeInteger(p.participants)&&p.participants>=0&&p.participants<=1&&(p.format==='typed'?p.counts===null:Array.isArray(p.counts)&&p.counts.length===p.options.length&&p.counts.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=p.participants)))&&p.textRepliesAvailable===((!p.afterClose||p.status!=='open')&&p.own&&p.format==='typed');
+ }
+ async function loadCommunityPolls(page=0,enable=false,pollId=null,replies=null,expected=null,createNow=false){
+  if(!active()||!Number.isSafeInteger(page)||page<0||page>200||pollId!==null&&!groupIdOK(pollId)||replies!==null&&(!Number.isSafeInteger(replies)||replies<0||replies>200||!groupIdOK(expected)||!pollId))return;
+  clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={page,pollId,replies,expected};communityPollView=state;
+  const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&communityPollView===state;
+  memberFeedback.textContent='Checking community poll access…';
+  const go=()=>loadCommunityPolls(page,false,pollId);
+  function edit(op,p=null){
+   if(!still()||communityPollDialog)return;
+   const labels={create:'Create poll',edit:'Edit poll',vote:'Vote in poll',withdraw:'Withdraw vote',close:'Close poll',archive:'Archive poll',restore:'Restore poll',delete:'Delete poll'};
+   const d=node('dialog');d.className='account-overlay';d.setAttribute('aria-label',labels[op]);communityPollDialog=d;
+   const form=node('form');form.className='account-shell';form.append(node('h2',labels[op]));
+   const fields=op==='create'||op==='edit',aud=fields,controls={},chosen=[];
+   if(p&&!fields)form.append(node('p',p.prompt));
+   const note={withdraw:'Remove your current vote?',close:'Close voting and reveal allowed results? New votes and withdrawals will stop.',archive:'Hide this closed poll. Its allowed results remain for you.',restore:'Restore this closed private poll?',delete:'Permanently delete this archived poll and its responses? This cannot be undone.'}[op];
+   if(note)form.append(node('p',note));
+   function input(label,name,type,value,choices=null){const l=node('label',label),v=node(type==='textarea'?'textarea':choices?'select':'input');v.id='ct-poll-'+name;l.htmlFor=v.id;if(choices){for(const[k,t]of Object.entries(choices)){const o=node('option',t);o.value=k;v.append(o);}}else if(type!=='textarea')v.type=type;v.value=value??'';controls[name]=v;form.append(l,v);return {l,v};}
+   if(fields){
+    input('Poll question','prompt','text',p?.prompt??'').v.maxLength=160;
+    const kind=input('Answer type','format','select',p?.format??'single',pollKinds).v;
+    const opts=input('Options (one per line, 2–6)','options','textarea',p?.options.join('\n')??'');opts.v.maxLength=430;
+    const toggle=()=>{opts.l.hidden=opts.v.hidden=kind.value==='typed';opts.v.disabled=kind.value==='typed';};kind.onchange=toggle;toggle();
+    input('Show results','afterClose','select',p?.afterClose?'after':'now',{now:'While voting',after:'After voting closes'});
+   }
+   if(aud)input('Audience','audience','select',p?.audience??'owner',privatePollAudience);
+   if(op==='vote'){
+    if(p.format==='typed')input('Your answer','answer','textarea',p.answer??'').v.maxLength=250;
+    else{const fs=node('fieldset');fs.append(node('legend',pollKinds[p.format]));for(const [i,t] of p.options.entries()){const v=node('input');v.type=p.format==='single'?'radio':'checkbox';v.name='ct-community-poll-choice';v.id='ct-poll-option-'+i;v.checked=Array.isArray(p.answer)&&p.answer.includes(i);const l=node('label',t);l.htmlFor=v.id;const row=node('div');row.append(v,l);fs.append(row);chosen.push(v);}form.append(fs);}
+   }
+   const check=node('input');check.type='checkbox';check.id='ct-poll-confirm';const lab=node('label','I confirm this poll action.');lab.htmlFor=check.id;
+   const msg=node('p');msg.setAttribute('role','status');const cancel=postButton('Cancel',()=>d.close()),save=node('button',fields?'Save poll':op==='vote'?'Save vote':op==='withdraw'?'Confirm withdrawal':'Confirm '+op);save.type='submit';save.className='demo-link account-link';save.disabled=true;check.onchange=()=>{save.disabled=!check.checked;};const bottom=node('div');bottom.className='account-bottom';bottom.append(cancel,save);form.append(check,lab,msg,bottom);d.append(form);document.body.append(d);d.showModal();let busy=false;
+   const id=p?.id??crypto.randomUUID();d.onclose=()=>{if(communityPollDialog===d)communityPollDialog=null;d.remove()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+   form.onsubmit=async e=>{
+    e.preventDefault();if(!still()||communityPollDialog!==d||busy||!check.checked)return;
+    let payload;
+    if(op==='vote'||op==='withdraw'){
+     const answer=op==='withdraw'?null:p.format==='typed'?controls.answer.value.trim():chosen.flatMap((v,i)=>v.checked?[i]:[]);
+     if(op==='vote'&&(!pollAnswerOK(answer,p)||answer===null)){msg.textContent='Choose or enter an answer.';return;}
+     payload={action:'community-poll-vote',pollId:id,pollRevision:p.revision,voteRevision:p.voteRevision,answer,confirmed:true};
+    }else{
+     const prompt=fields?controls.prompt.value.trim():null,format=fields?controls.format.value:null,options=fields?format==='typed'?[]:controls.options.value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean):null;
+     if(fields&&(!ownPollText(prompt,160)||!pollOptionsOK(format,options))){msg.textContent='Enter a question and valid, distinct options.';return;}
+     payload={action:'community-poll-save',pollId:id,pollRevision:p?.revision??null,operation:op,prompt,format,options,afterClose:fields?controls.afterClose.value==='after':null,audience:aud?controls.audience.value:null,confirmed:true};
+    }
+    busy=true;save.disabled=cancel.disabled=check.disabled=true;msg.textContent='Saving the exact poll action…';
+    try{const r=await api(payload.action,Object.fromEntries(Object.entries(payload).filter(([k])=>k!=='action')),token);if(!still()||communityPollDialog!==d)return;if(r?.ok!==true||r.data?.id!==id||!groupIdOK(r.data.revision))throw Error('Unavailable');d.close();void loadCommunityPolls(page,false,op==='delete'?null:pollId);}
+    catch{if(still()&&communityPollDialog===d){msg.textContent='The poll or your access changed. Close and reopen the current poll.';cancel.disabled=false;}}finally{busy=false;}
+   };
+  }
+  try{
+   const r=await api(replies!==null?'community-poll-replies':pollId?'community-poll-read':enable?'community-polls-check':'community-polls-read',replies!==null?{pollId,pollRevision:expected,page:replies}:pollId?{pollId}:{page},token);if(!still())return;const data=r?.data;
+   if(r?.ok!==true)throw Error('Unavailable');
+   if(replies!==null){
+    if(data?.id!==pollId||data.page!==replies||!Array.isArray(data.replies)||!data.replies.every(x=>ownPollText(x,250))||typeof data.more!=='boolean')throw Error('Invalid');
+    memberOutput.append(node('h2','Poll text replies'),postButton('Back to poll',go));if(!data.replies.length)memberOutput.append(node('p','No current replies.'));else{const list=node('ol');for(const x of data.replies)list.append(node('li',x));memberOutput.append(list);}
+    if(replies>0)memberOutput.append(postButton('Previous replies',()=>loadCommunityPolls(page,false,pollId,replies-1,expected)));if(data.more)memberOutput.append(postButton('Next replies',()=>loadCommunityPolls(page,false,pollId,replies+1,expected)));memberFeedback.textContent='';return;
+   }
+   if(pollId?(!validCommunityPoll(data?.poll)||data.poll.id!==pollId):(!data||data.page!==page||!Array.isArray(data.items)||!data.items.every(validCommunityPoll)||typeof data.more!=='boolean'))throw Error('Invalid');
+   memberOutput.append(node('h2',pollId?'Private poll':'Polls'),postButton(pollId?'Back to Polls':'Back to Feed',()=>pollId?loadCommunityPolls(page,false):loadMember('feed')));
+   memberOutput.append(node('p','Only you can access, answer and review these standalone polls. Group polls remain available in Groups.'));
+   const items=pollId?[data.poll]:data.items,listing=node('section');
+   if(!pollId){
+    memberOutput.append(postButton('Create poll',()=>edit('create')),postButton('Refresh polls',()=>loadCommunityPolls(page,false)));
+    const filters=node('div'),f=node('label','Filter this page'),select=node('select');select.id='ct-poll-filter';f.htmlFor=select.id;for(const[k,t]of Object.entries({all:'All polls',open:'Open',closed:'Closed',archived:'Archived',mine:'My votes'})){const op=node('option',t);op.value=k;select.append(op);}filters.append(f,select);memberOutput.append(filters);select.onchange=()=>{for(const card of listing.children)card.hidden=select.value!=='all'&&select.value!==card.dataset.status&&(select.value!=='mine'||card.dataset.voted!=='true');};
+   }
+   for(const p of items){
+    const card=node('article');card.className='member-card';card.dataset.status=p.status;card.dataset.voted=String(p.answer!==null);card.append(node('h3',p.prompt),node('p',pollStatuses[p.status]+' · '+privatePollAudience[p.audience]+' · '+pollKinds[p.format]),node('p',p.answer===null?'No vote saved.':'Your saved vote: '+(p.format==='typed'?p.answer:p.answer.map(i=>p.options[i]).join(', '))));
+    if(p.participants===null)card.append(node('p','Results will appear after voting closes.'));
+    else{card.append(node('p',p.participants+' participants'));if(p.counts){const ul=node('ul');p.counts.forEach((n,i)=>ul.append(node('li',p.options[i]+' · '+n)));card.append(ul);}}
+    if(!pollId)card.append(postButton('Open poll',()=>loadCommunityPolls(page,false,p.id)));
+    if(p.status==='open'){card.append(postButton(p.answer===null?'Vote':'Change vote',()=>edit('vote',p)));if(p.answer!==null)card.append(postButton('Withdraw vote',()=>edit('withdraw',p)));}
+    if(p.own){if(p.editable)card.append(postButton('Edit poll',()=>edit('edit',p)));if(p.status==='open')card.append(postButton('Close poll',()=>edit('close',p)));if(p.status==='closed')card.append(postButton('Archive poll',()=>edit('archive',p)));if(p.status==='archived')card.append(postButton('Restore poll',()=>edit('restore',p)),postButton('Delete poll',()=>edit('delete',p)));if(p.textRepliesAvailable)card.append(postButton('View text replies',()=>loadCommunityPolls(page,false,p.id,0,p.revision)));}
+    listing.append(card);
+   }
+   if(!items.length)listing.append(node('p','No private polls yet.'));memberOutput.append(listing);
+   if(!pollId){if(page>0)memberOutput.append(postButton('Previous polls',()=>loadCommunityPolls(page-1,false)));if(data.more)memberOutput.append(postButton('Next polls',()=>loadCommunityPolls(page+1,false)));}
+   memberFeedback.textContent='';if(createNow&&!pollId)edit('create');
+  }catch{if(still()){memberOutput.replaceChildren(postButton(pollId?'Back to Polls':'Back to Feed',()=>pollId?loadCommunityPolls(page,false):loadMember('feed')));memberFeedback.textContent='Private polls are unavailable. Check current access.';}}
+ }
+
+
  function clearMember(){clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();chatView=null;viewGeneration++;writeDraft=null;if(writerDialog.open)writerDialog.close();memberOutput.replaceChildren();memberFeedback.textContent='';memberArea.hidden=true;}
 
  function clearLegacy(){for(const url of legacyURLs)URL.revokeObjectURL(url);legacyURLs.clear();}
@@ -1453,7 +1544,7 @@ async function prepare(file){
   catch{if(still()){commentBusy=false;commentNote.textContent='The comment could not be confirmed. Close and reopen to check the current saved comments.';commentCancel.disabled=false;commentSubmit.disabled=true;}}
  };
 
- function clearRoster(){clearLocalVideo();privateWriterView=false;closePhoto();clearCommunityBlogs();reportView=null;resetReportEditor();clearCreateMenu();commentView=null;resetCommentEditor();resetPostControls();quizClear();pollView=null;pollEdit=null;if(pollDialog.open)pollDialog.close();clearProfileEdit();clearLegacy();mainFeedPostKeys.clear();postView=null;legacyFeedView=false;resetCover();groupView=null;profileView=null;clearShare();pinEdit=null;if(pinDialog.open)pinDialog.close();feedView=null;feedEdit=null;if(feedDialog.open)feedDialog.close();rosterView=null;rosterSearch=null;if(rosterDialog.open)rosterDialog.close();}
+ function clearRoster(){clearCommunityPolls();clearLocalVideo();privateWriterView=false;closePhoto();clearCommunityBlogs();reportView=null;resetReportEditor();clearCreateMenu();commentView=null;resetCommentEditor();resetPostControls();quizClear();pollView=null;pollEdit=null;if(pollDialog.open)pollDialog.close();clearProfileEdit();clearLegacy();mainFeedPostKeys.clear();postView=null;legacyFeedView=false;resetCover();groupView=null;profileView=null;clearShare();pinEdit=null;if(pinDialog.open)pinDialog.close();feedView=null;feedEdit=null;if(feedDialog.open)feedDialog.close();rosterView=null;rosterSearch=null;if(rosterDialog.open)rosterDialog.close();}
  async function loadGroupFeed(groupId,query='',page=0,enable=false){
   if(!active())return;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();writeDraft=null;if(writerDialog.open)writerDialog.close();chatView=null;
   feedView={groupId,query,page};const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking group access…';
@@ -1563,11 +1654,11 @@ async function prepare(file){
  async function recheck(){
   if(!grant||checking)return;if(!active()){reset('Your Chatternet session has expired. Sign in again.');return;}
   const token=grant,attempt=revision;checking=true;
-  try{const v=await api('status',{},token);if(v?.ok!==true||v.expires_at*1000!==expires)throw Error('Unavailable');if(attempt===revision&&chatView&&active()){const x=chatView;await loadChat(x.kind,x.threadId,x.messageId,false);}else if(attempt===revision&&rosterView&&active()){const x=rosterView;await loadRoster(x.groupId,x.query,x.page,false);}else if(attempt===revision&&feedView&&active()){const x=feedView;await loadGroupFeed(x.groupId,x.query,x.page,false);}else if(attempt===revision&&groupView&&active()){const x=groupView;await loadMember('group',x.id);}else if(attempt===revision&&profileView&&active()){const x=profileView;await loadMember(x.kind,x.id);}else if(attempt===revision&&commentView&&active()){const x=commentView;await loadComments(x.groupId,x.postId,x.back,x.page);}else if(attempt===revision&&quizView&&active()){await loadQuizzes(quizView.groupId,false);}else if(attempt===revision&&pollView&&active()){const x=pollView;if(x.kind==='replies')await loadPollReplies(x.groupId,x.pollId,x.page,false);else await loadGroupPolls(x.groupId,false);}else if(attempt===revision&&postView&&active()){const x=postView;await loadSharedPost(x.groupId,x.postId,x.back);}else if(attempt===revision&&privateWriterView&&active()){await loadWriter('personal',null,true);}else if(attempt===revision&&communityBlogView&&active()){const b=communityBlogView;await loadCommunityBlogs(b.page,false,b.blogId,b.query,b.filter);}else if(attempt===revision&&reportView&&active()){const x=reportView;await loadReports(x.after,x.ownerAfter);}else if(attempt===revision&&legacyFeedView&&active())await loadMember('feed');}
+  try{const v=await api('status',{},token);if(v?.ok!==true||v.expires_at*1000!==expires)throw Error('Unavailable');if(attempt===revision&&communityPollView&&active()){const x=communityPollView;await loadCommunityPolls(x.page,false,x.pollId,x.replies,x.expected);}else if(attempt===revision&&chatView&&active()){const x=chatView;await loadChat(x.kind,x.threadId,x.messageId,false);}else if(attempt===revision&&rosterView&&active()){const x=rosterView;await loadRoster(x.groupId,x.query,x.page,false);}else if(attempt===revision&&feedView&&active()){const x=feedView;await loadGroupFeed(x.groupId,x.query,x.page,false);}else if(attempt===revision&&groupView&&active()){const x=groupView;await loadMember('group',x.id);}else if(attempt===revision&&profileView&&active()){const x=profileView;await loadMember(x.kind,x.id);}else if(attempt===revision&&commentView&&active()){const x=commentView;await loadComments(x.groupId,x.postId,x.back,x.page);}else if(attempt===revision&&quizView&&active()){await loadQuizzes(quizView.groupId,false);}else if(attempt===revision&&pollView&&active()){const x=pollView;if(x.kind==='replies')await loadPollReplies(x.groupId,x.pollId,x.page,false);else await loadGroupPolls(x.groupId,false);}else if(attempt===revision&&postView&&active()){const x=postView;await loadSharedPost(x.groupId,x.postId,x.back);}else if(attempt===revision&&privateWriterView&&active()){await loadWriter('personal',null,true);}else if(attempt===revision&&communityBlogView&&active()){const b=communityBlogView;await loadCommunityBlogs(b.page,false,b.blogId,b.query,b.filter);}else if(attempt===revision&&reportView&&active()){const x=reportView;await loadReports(x.after,x.ownerAfter);}else if(attempt===revision&&legacyFeedView&&active())await loadMember('feed');}
   catch{if(attempt===revision)reset('Your Chatternet session is no longer available. Sign in again.');}finally{checking=false;}
  }
  window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
- function hideChat(){clearLocalVideo();closePhoto();if(privateWriterView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}closeBlogDialog();if(communityBlogView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}resetReportEditor();if(reportView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearCreateMenu();resetCommentEditor();if(commentView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}resetPostControls();if(quizDialog.open)quizDialog.close();if(quizView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}if(pollDialog.open)pollDialog.close();if(pollView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearProfileEdit();clearLegacy();resetCover();clearShare();if(chatView||rosterView||feedView||groupView||profileView||legacyFeedView||postView){if(pinDialog.open)pinDialog.close();if(feedDialog.open)feedDialog.close();if(rosterDialog.open)rosterDialog.close();viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}}
+ function hideChat(){closeCommunityPollDialog();if(communityPollView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}clearLocalVideo();closePhoto();if(privateWriterView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}closeBlogDialog();if(communityBlogView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}resetReportEditor();if(reportView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearCreateMenu();resetCommentEditor();if(commentView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}resetPostControls();if(quizDialog.open)quizDialog.close();if(quizView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}if(pollDialog.open)pollDialog.close();if(pollView){viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent="Access will be checked again when you return.";}clearProfileEdit();clearLegacy();resetCover();clearShare();if(chatView||rosterView||feedView||groupView||profileView||legacyFeedView||postView){if(pinDialog.open)pinDialog.close();if(feedDialog.open)feedDialog.close();if(rosterDialog.open)rosterDialog.close();viewGeneration++;memberOutput.replaceChildren();memberFeedback.textContent='Access will be checked again when you return.';}}
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void recheck();else hideChat();});
  window.addEventListener('pagehide',()=>{if(dialog.open)dialog.close();if(leaveDialog.open)leaveDialog.close();if(ownerDialog.open)ownerDialog.close();if(joinDialog.open)joinDialog.close();hideChat();});
  function enterGroupLink(){const entry=new URL(location.href),post=/^#group-post=([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(entry.hash);if(post&&groupIdOK(post[1])&&groupIdOK(post[2])){history.replaceState(null,'',location.pathname);pendingGroup=pendingProfile=null;pendingPost=null;if(active())void loadSharedPost(post[1],post[2]);else{pendingPost={groupId:post[1],postId:post[2]};show();feedback.textContent='Sign in with a current account to open this post.';}return;}if(entry.hash.startsWith('#group-post=')){pendingPost=pendingGroup=pendingProfile=null;history.replaceState(null,'',location.pathname);text('This post link is not valid.');return;}const match=/^#(group|profile)=([0-9a-f-]{36})$/.exec(entry.hash);
@@ -1598,6 +1689,7 @@ async function prepare(file){
   createChoice('Add an image','Image posting connection pending',null),
   createChoice('Preview a video','Play a local video before uploading',()=>{if(!createStill(x))return;const source={token:x.token,still:()=>active()&&!document.hidden&&grant===x.token&&revision===x.rev&&viewGeneration===x.view};clearCreateMenu();openLocalVideo(source);}),
   createChoice('Create a poll','Create a poll in a group you manage',()=>void pickCreateGroup(x,'poll')),
+  createChoice('Create private poll','Only me · standalone poll',()=>{if(!createStill(x))return;clearCreateMenu();updateNav('polls');history.pushState(null,'','#polls');void loadCommunityPolls(0,true,null,null,null,true);}),
   createChoice('Write a blog','Create or edit your private written blog',()=>{if(!createStill(x))return;clearCreateMenu();updateNav('blogs');void loadCommunityBlogs(0,true,null,'','all',null,true);}),
   createChoice('Create a quiz','Create a quiz in a group you manage',()=>void pickCreateGroup(x,'quiz')),
   createChoice('Create a group','Build your own group and joining rules',()=>void startCreateGroup(x))
@@ -1617,7 +1709,7 @@ async function prepare(file){
  createDialog.addEventListener('close',()=>{if(!createDialog.open){createScope=null;createBusy=false;createItems.replaceChildren();}});
  const routes=new Set(['home','feed','groups','friends','profile','events','polls','quizzes','blogs','media','music','market','dating','reports','messages','settings']);
  function updateNav(section){currentSection=section;for(const a of nav.querySelectorAll('a')){if(a.getAttribute('href')==='#'+section)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}}
- function openSection(section){if(!routes.has(section))return;updateNav(section);if(!active()){show();return;}if(section==='feed'||section==='home'){void loadMember('feed');return;}if(section==='groups'){void loadMember('groups');return;}if(section==='profile'){void loadMember('my-profile');return;}if(section==='messages'){void loadChat('inbox',null,null,true);return;}if(section==='reports'){void loadReports();return;}if(section==='blogs'){void loadCommunityBlogs(0,true);return;}
+ function openSection(section){if(!routes.has(section))return;updateNav(section);if(!active()){show();return;}if(section==='feed'||section==='home'){void loadMember('feed');return;}if(section==='groups'){void loadMember('groups');return;}if(section==='profile'){void loadMember('my-profile');return;}if(section==='messages'){void loadChat('inbox',null,null,true);return;}if(section==='reports'){void loadReports();return;}if(section==='blogs'){void loadCommunityBlogs(0,true);return;}if(section==='polls'){void loadCommunityPolls(0,true);return;}
  clearMember();memberArea.hidden=false;const label=nav.querySelector('a[href="#'+section+'"]')?.textContent||'Account settings';memberOutput.append(node('h2',label),node('p','This feature is not connected to your account yet. Your existing data has not been changed.'));
  }
  function closeTools(){for(const x of document.querySelectorAll('.community-tools details[open]'))x.open=false;}
