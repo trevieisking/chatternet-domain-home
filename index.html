@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Hcz/Po0ZsUK2FO2ogfx6bjJr6gqHs4lM7y15IAYxig4='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-FGEDW277IdjA+iI4wM3yO3OFFlVhY5Atj3fEQwG12YI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1069,6 +1069,14 @@ html.community-preview-doc,body{background:var(--bg)}
  }
  const marketListingMethods={fixed:'Fixed price',auction:'Auction concept'};
  function validListingDraft(x){return x&&groupIdOK(x.id)&&groupIdOK(x.revision)&&typeof x.archived==='boolean'&&typeof x.title==='string'&&x.title.trim()===x.title&&x.title.length>0&&x.title.length<=120&&typeof x.description==='string'&&x.description.length<=1500&&(x.pricePence===null||Number.isSafeInteger(x.pricePence)&&x.pricePence>=0&&x.pricePence<=100000000)&&Object.hasOwn(marketListingMethods,x.method);}
+ function validPortableListingDraft(d){
+ const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y)),text=(x,n,req=false)=>typeof x==='string'&&[...x].length<=n&&!x.includes('\u0000')&&(!req||x.trim()===x&&x.length>0&&!/[\u0000-\u001f\u007f]/.test(x)),num=(x,n)=>x===null||Number.isSafeInteger(x)&&x>=0&&x<=n,weight=x=>x===null||exact(x,['value','unit'])&&Number.isSafeInteger(x.value)&&x.value>0&&x.value<=1000000000&&['g','kg','lb'].includes(x.unit),statuses=['current','not-saved','earlier-not-exported'],cats=['','Home & Garden','Electronics','Hobbies','Computers & accessories','Gaming','Clothing & accessories','Art & crafts','Books & comics','Music & instruments','Photography','Collectibles','Sports & outdoors','Toys & games','DIY & tools','Pet supplies','Vehicle accessories','Other'];
+ if(!exact(d,['format','version','title','description','method','pricePence','archived','details','optionStatus','weights','weightStatus','mediaIncluded','privateOnly'])||d.format!=='chatternet-private-listing-summary'||d.version!==1||!text(d.title,120,true)||!text(d.description,1500)||!['fixed','auction'].includes(d.method)||!num(d.pricePence,100000000)||typeof d.archived!=='boolean'||d.mediaIncluded!==false||d.privateOnly!==true||!statuses.includes(d.optionStatus)||!statuses.includes(d.weightStatus))return false;
+ if(d.details!==null&&(!exact(d.details,['category','delivery','conditionNote','options'])||!cats.includes(d.details.category)||!['','collection','postage','both'].includes(d.details.delivery)||!text(d.details.conditionNote,300)||!Array.isArray(d.details.options)||d.details.options.length>10||!d.details.options.every(o=>exact(o,['label','pricePence','available','stock'])&&text(o.label,80,true)&&num(o.pricePence,100000000)&&num(o.stock,1000000)&&typeof o.available==='boolean')||new Set(d.details.options.map(o=>o.label.toLowerCase())).size!==d.details.options.length))return false;
+ if((d.optionStatus==='not-saved')!==(d.details===null)||d.method==='auction'&&d.details?.options.length||d.optionStatus==='earlier-not-exported'&&d.method!=='auction')return false;
+ if(d.weightStatus==='current'){if(!exact(d.weights,['packed','options'])||!weight(d.weights.packed)||!Array.isArray(d.weights.options)||d.weights.options.length!==(d.details?.options??[]).length||!d.weights.options.every((o,i)=>exact(o,['label','weight'])&&o.label===d.details.options[i].label&&weight(o.weight)))return false;}else if(d.weights!==null)return false;
+ return true;
+}
  function addMarketReview(card,item,seller,token,still){
   const panel=node('section'),open=postButton('Review listing',()=>void check(null));panel.setAttribute('aria-label','Private listing review');card.append(open,panel);let seq=0;
   const flags={activeDraft:'Active draft',sellerPolicies:'Seller policies and contact',businessDetails:'Business and dispute details',listingDetails:'Description, category and delivery',plannedPrice:'Planned price',packedWeight:'Packed weight or collection'};
@@ -1099,6 +1107,14 @@ html.community-preview-doc,body{background:var(--bg)}
       try{await fresh();if(!alive())return;await image('showcase',0,null,alive,show);}catch{if(alive())invalidate();}});buyer.insertBefore(button,show);}else show.append(node('p','No showcase photo'));
      panel.append(buyer);
     }
+    const exportStatus=node('p');exportStatus.setAttribute('role','status');
+    const download=postButton('Download listing draft summary',async()=>{
+     if(!current()||download.disabled||!download.isConnected)return;download.disabled=true;exportStatus.textContent='Checking the exact saved draft…';
+     try{const r=await api('market-listing-export',{listingId:item.id,expected:v.fingerprint},token);if(!current()||!download.isConnected)return;const x=r?.data,d=x?.draft;if(r?.ok!==true||x.listingId!==item.id||x.fingerprint!==v.fingerprint||!validPortableListingDraft(d)||d.title!==item.title||d.description!==item.description||d.method!==item.method||d.pricePence!==item.pricePence||d.archived===v.checks.activeDraft)throw Error();
+      const after=await api('market-review-read',{listingId:item.id,expected:v.fingerprint},token);if(!current()||!download.isConnected)return;if(after?.ok!==true||!valid(after.data)||JSON.stringify(after.data)!==JSON.stringify(v))throw Error();
+      const blob=new Blob([JSON.stringify(d,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=node('a');a.href=url;a.download='chatternet-private-listing-summary.json';a.hidden=true;document.body.append(a);try{a.click();}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}exportStatus.textContent='Private draft summary downloaded. No seller contact, payment settings, images or identifiers included.'+(d.weightStatus==='earlier-not-exported'||d.optionStatus==='earlier-not-exported'?' Earlier option or weight data excluded.':'');
+     }catch{if(current()&&download.isConnected){seq++;panel.replaceChildren(node('p','This review could not be verified or the draft changed. No file was prepared. Open a fresh review.'));open.disabled=false;}}finally{if(current()&&download.isConnected)download.disabled=false;}
+    });panel.append(download,exportStatus);
     panel.append(postButton('Recheck this review',()=>void check(v.fingerprint)),postButton('Close review',()=>{seq++;panel.replaceChildren();open.disabled=false;}));
    }catch{if(current())panel.replaceChildren(node('p','This review could not be verified or the draft changed. Open a fresh review.'));}finally{if(current())open.disabled=false;}
   }
