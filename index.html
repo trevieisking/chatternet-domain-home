@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-4xTLczHkSC/UNV3J4c/1q65UjvkWroJkAH4bIyvqPFg='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-J3cTHQzYEotIFUPEhFlZyzeOeUm9BlnpUJN58UT6c2Y='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1990,7 +1990,19 @@ async function prepare(file){
  function stopOfflinePostReader(message=''){const r=offlinePostRead;if(!r)return;offlinePostRead=null;r.abort.abort();clearInterval(r.check);clearTimeout(r.timer);r.observer?.disconnect();r.port?.close();r.frame?.remove();try{r.audio.pause();r.audio.removeAttribute('src');r.audio.load();}catch{}if(r.url)URL.revokeObjectURL(r.url);r.parts.length=0;r.body='';r.controls.start.disabled=false;r.controls.play.hidden=r.controls.pause.hidden=r.controls.resume.hidden=r.controls.stop.hidden=true;r.controls.note.textContent=message;}
  function offlinePostCurrent(r){return offlinePostRead===r&&r.still()&&!document.hidden&&!document.querySelector('dialog[open]')&&r.card.isConnected&&r.bodyNode.isConnected&&r.bodyNode.textContent===r.body&&!r.card.hidden&&!r.bodyNode.hidden&&r.bodyNode.getClientRects().length>0;}
  async function currentOfflinePost(r){if(!offlinePostCurrent(r))throw Error();if(r.g===null){const reply=await api('writer-read-one',{kind:'personal',id:null,postId:r.p},r.token);if(!offlinePostCurrent(r)||reply?.ok!==true||reply.kind!=='personal'||reply.id!==null||!Array.isArray(reply.posts)||reply.posts.length!==1||reply.posts[0].id!==r.p||reply.posts[0].body!==r.body||reply.posts[0].created_at!==r.createdAt)throw Error();return;}const reply=await api('group-post-read',{groupId:r.g,postId:r.p},r.token);if(!offlinePostCurrent(r)||reply?.ok!==true||reply.data?.groupId!==r.g||reply.data?.id!==r.p||reply.data?.body!==r.body)throw Error();}
- function offlinePostParts(text){let remain=text.replace(/[\r\n\t]+/g,' ').replace(/[\x00-\x08\x0b-\x1f\x7f]/g,' ').trim(),items=[];if(!remain||remain.length>12000)throw Error();while(remain){let end=remain.length<=220?remain.length:remain.lastIndexOf(' ',220);if(end<20)end=Math.min(220,remain.length);if(end<remain.length&&/[\uD800-\uDBFF]/.test(remain.charAt(end-1)))end--;items.push(remain.slice(0,end));remain=remain.slice(end).trimStart();}return items;}
+ // Deliberately speech-only. Original DOM/record, access checks and stored policy remain unchanged.
+function spokenGBP(text){
+ if(typeof text!=='string')return text;
+ return text.replace(/(?<![\p{L}\p{N}£])£[ \u00a0]?((?:[1-9]\d{0,2}(?:,\d{3}){1,2}|0|[1-9]\d{0,8}))(?:\.(\d{1,2}))?(?![\p{L}\p{N}]|[.,]\d)/gu,(_all,pounds,decimal)=>{
+  const whole=Number(pounds.replaceAll(',','')),minor=Number((decimal??'').padEnd(2,'0'));
+  const pieces=[];
+  if(whole!==0||minor===0)pieces.push(whole+' '+(whole===1?'pound':'pounds'));
+  if(minor!==0)pieces.push(minor+' '+(minor===1?'penny':'pence'));
+  return pieces.join(' and ');
+ });
+}
+
+ function offlinePostParts(text){let remain=spokenGBP(text).replace(/[\r\n\t]+/g,' ').replace(/[\x00-\x08\x0b-\x1f\x7f]/g,' ').trim(),items=[];if(!remain||remain.length>12000)throw Error();while(remain){let end=remain.length<=220?remain.length:remain.lastIndexOf(' ',220);if(end<20)end=Math.min(220,remain.length);if(end<remain.length&&/[\uD800-\uDBFF]/.test(remain.charAt(end-1)))end--;items.push(remain.slice(0,end));remain=remain.slice(end).trimStart();}return items;}
  const offlineMessageExact=(d,k)=>d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).sort().join(',')===k.split(',').sort().join(',');
  async function offlinePostNext(r){if(!offlinePostCurrent(r)){stopOfflinePostReader();return;}if(r.index>=r.parts.length){stopOfflinePostReader('Finished reading this post.');return;}r.controls.play.hidden=r.controls.pause.hidden=r.controls.resume.hidden=true;r.controls.note.textContent='Preparing the next sentence on this device…';r.phase='checking';
   try{await currentOfflinePost(r);if(!offlinePostCurrent(r))return;r.phase='synthesizing';r.request++;r.port.postMessage({type:'speak',id:r.request,text:r.parts[r.index]});clearTimeout(r.timer);r.timer=setTimeout(()=>{if(offlinePostCurrent(r))stopOfflinePostReader('Offline reading took too long. Try again.');},30000);}catch{if(offlinePostRead===r)stopOfflinePostReader('This post changed or access is unavailable. Reopen to read.');}}
