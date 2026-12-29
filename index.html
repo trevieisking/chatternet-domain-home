@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-MgYU7iz24H6X9TuzeugEfanLnJEELlNMVmQIjBlTolA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-MBRUZ+jOby7yEbPys/YXIX4morc6Mnd6rTpQXIL3sAA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1726,12 +1726,12 @@ async function prepare(file){
  let privateSearchView=null,privateSearchDialog=null;
  function closePrivateSearch(){if(privateSearchDialog){const d=privateSearchDialog;privateSearchDialog=null;if(d.open)d.close();d.remove();}}
  function clearPrivateSearch(){privateSearchView=null;closePrivateSearch();}
- const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes'};
+ const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts'};
  function searchPage(prompt=false){
   if(!active()){show();return;}
   clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view};privateSearchView=state;
   const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&privateSearchView===state;
-  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls and quizzes. Search does not change access or include private messages.'));
+  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls, quizzes and your own private posts. Search does not change access or include private messages.'));
   const edit=postButton('Search connected content',()=>openPrivateSearch());memberOutput.append(edit);const results=node('section');results.id='ct-private-search-results';memberOutput.append(results);
   memberFeedback.textContent='Enter a search term to get started.';
   function openPrivateSearch(){
@@ -1758,6 +1758,15 @@ async function prepare(file){
    await section('blogs',async()=>{await bounded('blogs',{query,filter:'all'},'community-blogs-check',x=>{if(x?.own===true&&typeof x.title==='string'&&typeof x.body==='string')add('My blog',x.id,x.title,x.body,choose('blogs',()=>loadCommunityBlogs(0,false,x.id,query)));});});
    await section('polls',async()=>{await bounded('polls',{},'community-polls-check',x=>{if(x?.own===true&&match(x.prompt))add('My poll',x.id,x.prompt,'Private poll',choose('polls',()=>loadCommunityPolls(0,false,x.id)));});});
    await section('quizzes',async()=>{await bounded('quizzes',{},'community-quizzes-check',x=>{if(x?.own===true&&match(x.title))add('My quiz',x.id,x.title,'Private quiz',choose('quizzes',()=>loadCommunityQuizzes(0,false,x.id)));});});
+   await section('privatePosts',async()=>{
+    const gate=await api('writer-check',{kind:'personal',id:null},token);if(!valid()||gate?.ok!==true||gate.kind!=='personal'||gate.id!==null||gate.enabled!==true)throw Error();
+    const pages=[],seen=new Set();let after=null;
+    const get=async cursor=>{const r=await api('writer-read-history',{kind:'personal',id:null,query,after:cursor},token);if(!valid()||r?.ok!==true||r.kind!=='personal'||r.id!==null||!Array.isArray(r.posts)||r.posts.length>20||typeof r.more!=='boolean'||r.more&&r.posts.length!==20||r.posts.some(x=>!x||!groupIdOK(x.id)||x.id===cursor||typeof x.body!=='string'||x.body.length>2000||!match(x.body)||typeof x.created_at!=='string'||!Number.isFinite(Date.parse(x.created_at))))throw Error();return {posts:r.posts,more:r.more};};
+    for(let page=0;page<3;page++){const r=await get(after);for(const x of r.posts){if(seen.has(x.id))throw Error();seen.add(x.id);}pages.push({after,r});if(!r.more)break;after=r.posts.at(-1).id;if(page===2)limited.push(searchKinds.privatePosts);}
+    for(const page of pages){const fresh=await get(page.after);if(JSON.stringify(fresh)!==JSON.stringify(page.r))throw Error();}
+    const freshGate=await api('writer-check',{kind:'personal',id:null},token);if(!valid()||freshGate?.ok!==true||freshGate.kind!=='personal'||freshGate.id!==null||freshGate.enabled!==true)throw Error();
+    for(const page of pages)for(const x of page.r.posts)add('My private post',x.id,x.body.slice(0,90)||'Private post','Private · '+new Date(x.created_at).toLocaleDateString('en-GB'),()=>{if(!valid())return;updateNav('feed');history.pushState(null,'','#private-post='+x.id);void loadWriter('personal',null,true,x.id);});
+   });
    if(!valid())return;
    // Recheck the opaque grant before showing or opening results; each destination has its own current-access read.
    try{const st=await api('status',{},token);if(!valid()||st?.ok!==true||st.expires_at*1000!==expires)throw Error();}catch{if(valid()){results.replaceChildren();memberFeedback.textContent='Your search access could not be confirmed. Sign in again.';edit.disabled=false;}return;}
