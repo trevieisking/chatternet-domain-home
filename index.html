@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-SAE8S9n0KGoSOTUx8/92iZVN/Y5BJvNxKDdhWEq8LYs='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-bJd+GGDNc0NZscmZeNQy0cP/E0xncfT8cDEHoyXJJgQ='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2264,6 +2264,20 @@ async function prepare(file){
     button('Back to Inbox',()=>loadChat('inbox'));
     if(trail?.kind==='notifications')button('Back to activity',()=>{updateNav('notifications');history.pushState(null,'','#notifications');void loadNotifications('conversations');});
     if(trail?.kind==='thread'&&trail.threadId===threadId)button('Back to reply',()=>loadChat('thread',threadId,null,false,trail.query,trail.focusId));
+    if(!query&&!focusId){
+     const markerPanel=node('section');markerPanel.className='member-card';const markStatus=node('p','Checking your private message position…');markStatus.setAttribute('role','status');markerPanel.append(markStatus);memberOutput.append(markerPanel);
+     const validMarker=m=>m&&Object.keys(m).sort().join(',')==='latestMessageId,read,revision,threadId'&&m.threadId===threadId&&(m.latestMessageId===null?data.messages.length===0:groupIdOK(m.latestMessageId)&&data.messages.some(x=>x.id===m.latestMessageId))&&typeof m.read==='boolean'&&Number.isSafeInteger(m.revision)&&m.revision>=0&&m.revision<=9007199254740990&&!(m.revision===0&&m.read);
+     const verifyMarker=async()=>{const m=await api('conversation-marker-read',{threadId},token);if(!still()||m?.ok!==true||!validMarker(m.data))throw Error('Marker unavailable');const t=await api('chat-read',{kind:'thread',threadId,messageId:null},token);if(!still()||t?.ok!==true||JSON.stringify(t.data)!==JSON.stringify(data))throw Error('Conversation changed');return m.data;};
+     const scrub=()=>{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='This conversation changed or is unavailable. Reopen your Inbox to check current access.';}};
+     let m=await verifyMarker(),pending=null,busyMark=false;if(!still())return;
+     const toggle=postButton(m.read?'Mark unread':'Mark read',async()=>{if(!still()||busyMark||toggle.disabled)return;busyMark=true;toggle.disabled=true;const command=pending??{threadId,latestMessageId:m.latestMessageId,expectedRevision:m.revision,read:!m.read,requestId:crypto.randomUUID(),confirmed:true};pending=command;
+      try{const result=await api('conversation-marker-set',command,token);if(!still())return;const now=await verifyMarker();if(!still())return;
+       if(now.read===command.read&&now.revision===command.expectedRevision+1&&now.latestMessageId===command.latestMessageId&&(result?.ok!==true||validMarker(result.data)&&JSON.stringify(result.data)===JSON.stringify(now))){m=now;pending=null;markStatus.textContent=m.read?'Read through the current message. Visible only to you.':'Marked unread for you.';toggle.textContent=m.read?'Mark unread':'Mark read';}
+       else if(now.revision===command.expectedRevision&&now.latestMessageId===command.latestMessageId){markStatus.textContent='Change not confirmed. Retry your exact private status change.';toggle.textContent='Retry status change';}else{scrub();}
+      }catch{if(still()){try{const current=await verifyMarker();if(still()&&current.revision===command.expectedRevision+1&&current.read===command.read&&current.latestMessageId===command.latestMessageId){m=current;pending=null;markStatus.textContent=m.read?'Read through the current message. Visible only to you.':'Marked unread for you.';toggle.textContent=m.read?'Mark unread':'Mark read';}else if(still()&&current.revision===command.expectedRevision&&current.latestMessageId===command.latestMessageId){markStatus.textContent='Change not confirmed. Retry your exact private status change.';toggle.textContent='Retry status change';}else scrub();}catch{scrub();}}}finally{busyMark=false;if(still()&&toggle.isConnected)toggle.disabled=m.revision>=9007199254740990;}
+     });
+     markStatus.textContent=m.read?'Read through the current message. Visible only to you.':'Unread for you. This does not notify other participants.';toggle.disabled=m.revision>=9007199254740990;markerPanel.append(toggle);
+    }
     const rows=data.messages.filter(x=>!term||fold(x.body).includes(term));
     if(focusId&&!rows.some(x=>x.id===focusId)){memberOutput.append(node('p','The referenced message is no longer available in this view.'));if(trail?.kind==='thread')button('Return to current conversation',()=>loadChat('thread',threadId));memberFeedback.textContent='';return;}
     tools(rows);
