@@ -1,0 +1,48 @@
+Chatternet private reading engine — Flite WebAssembly with cmu_us_awb
+
+Upstream source: https://github.com/festvox/flite/tree/6c9f20dc915b17f5619340069889db0aa007fcdc
+Toolchain: https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-25
+Unmodified upstream synthesis source, configured for a single bundled English AWB voice and built with -DCST_NO_SOCKETS, -O2 -g0 and --strip-debug. The in-memory WASI adapter and web integration are separate work.
+Binary SHA256: fba4ddbde0c7fd431a28c36be753ec701a2b3e16c6b6accfb6ecf1660ed0edb7
+Two independent builds yielded identical bytes. The companion private-reader-COPYING.txt contains the full upstream license and notices.
+The upstream authors' names are not endorsements of this product.
+
+AWB voice copyright and authorship notice (from lang/cmu_us_awb/cmu_us_awb.c at exact upstream commit):
+/*************************************************************************/
+/*                                                                       */
+/*                  Language Technologies Institute                      */
+/*                     Carnegie Mellon University                        */
+/*                      Copyright (c) 1999-2007                          */
+/*                        All Rights Reserved.                           */
+/*                                                                       */
+/*  Permission is hereby granted, free of charge, to use and distribute  */
+/*  this software and its documentation without restriction, including   */
+/*  without limitation the rights to use, copy, modify, merge, publish,  */
+/*  distribute, sublicense, and/or sell copies of this work, and to      */
+/*  permit persons to whom this work is furnished to do so, subject to   */
+/*  the following conditions:                                            */
+/*   1. The code must retain the above copyright notice, this list of    */
+/*      conditions and the following disclaimer.                         */
+/*   2. Any modifications must be clearly marked as such.                */
+/*   3. Original authors' names are not deleted.                         */
+/*   4. The authors' names are not used to endorse or promote products   */
+/*      derived from this software without specific prior written        */
+/*      permission.                                                      */
+/*                                                                       */
+/*  CARNEGIE MELLON UNIVERSITY AND THE CONTRIBUTORS TO THIS WORK         */
+/*  DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING      */
+/*  ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT   */
+/*  SHALL CARNEGIE MELLON UNIVERSITY NOR THE CONTRIBUTORS BE LIABLE      */
+/*  FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES    */
+/*  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN   */
+/*  AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,          */
+/*  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF       */
+/*  THIS SOFTWARE.                                                       */
+/*                                                                       */
+/*************************************************************************/
+/*             Author:  Alan W Black (awb@cs.cmu.edu)                    */
+/*               Date:  November 2007                                    */
+/*************************************************************************/
+/*                                                                       */
+/*  A clustergen voice defintion			                 */
+/*                                                                       */

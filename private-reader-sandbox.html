@@ -1,0 +1,83 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jaUale0MPArIve3LJTALpOWurAlHh2AHgx8jQa+8YqE=' 'wasm-unsafe-eval'; connect-src 'none'; img-src 'none'; media-src 'none'; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Offline reading engine</title><script>// Offline proof only. No host filesystem, socket, network, clock, external speech or logging imports.
+const EXACT_FLITE_SHA='fba4ddbde0c7fd431a28c36be753ec701a2b3e16c6b6accfb6ecf1660ed0edb7';
+const EXPECTED=['args_get','args_sizes_get','clock_time_get','fd_close','fd_fdstat_get','fd_fdstat_set_flags','fd_prestat_get','fd_prestat_dir_name','fd_read','fd_seek','fd_write','path_open','proc_exit'].sort();
+const MAX_FILE=2*1024*1024, MAX_TEXT=1024, MAX_LOG=65536;
+const ERR={OK:0,BADF:8,INVAL:28,NOENT:44,NOSPC:51,NOTCAPABLE:76};
+const enc=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true}),verifiedModules=new WeakSet();
+const exactImports=m=>{const i=WebAssembly.Module.imports(m);return i.length===EXPECTED.length&&i.every(x=>x.module==='wasi_snapshot_preview1'&&x.kind==='function')&&i.map(x=>x.name).sort().join(',')===EXPECTED.join(',')&&JSON.stringify(WebAssembly.Module.exports(m))===JSON.stringify([{name:'memory',kind:'memory'},{name:'_start',kind:'function'}]);};
+async function verifiedFliteModule(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length!==3347751)throw Error('Unexpected speech runtime size');
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ if(digest!==EXACT_FLITE_SHA)throw Error('Unexpected speech runtime checksum');
+ const m=await WebAssembly.compile(bytes);if(!exactImports(m))throw Error('Unexpected speech runtime imports');verifiedModules.add(m);return m;
+}
+async function synthesizeInMemory(module,text,voice='awb'){
+ if(!verifiedModules.has(module)||!exactImports(module)||typeof text!=='string'||!text.trim()||text.length>320||enc.encode(text).length>MAX_TEXT||/[\x00-\x08\x0b-\x1f\x7f]/.test(text)||voice!=='awb')throw Error('Invalid bounded speech input');
+ const args=['flite','-voice',voice,'-t',text,'-o','output.wav'].map(s=>enc.encode(s+'\0'));
+ const argBytes=args.reduce((n,b)=>n+b.length,0),out=new Uint8Array(MAX_FILE);
+ let instance=null,pos=0,size=0,opened=false,closed=false,stdioBytes=0,written=0;const EXIT={};let exitCode=null;
+ const mem=()=>new Uint8Array(instance.exports.memory.buffer);
+ function span(p,n){if(!Number.isInteger(p)||!Number.isInteger(n)||p<0||n<0||p>mem().length||n>mem().length-p)throw Error('Invalid memory range');return mem().subarray(p,p+n);}
+ const view=(p,n)=>{const a=span(p,n);return new DataView(a.buffer,a.byteOffset,a.byteLength);};
+ const u32=(p,v)=>view(p,4).setUint32(0,v,true),u64=(p,v)=>view(p,8).setBigUint64(0,BigInt(v),true);
+ const get32=p=>view(p,4).getUint32(0,true);
+ function vectors(p,count){if(!Number.isInteger(count)||count<0||count>64)throw Error('Invalid vector count');span(p,count*8);return Array.from({length:count},(_,i)=>span(get32(p+i*8),get32(p+i*8+4)));}
+ const file=fd=>fd===4&&opened&&!closed;
+ const wasi={
+  args_sizes_get(a,b){u32(a,args.length);u32(b,argBytes);return 0;},
+  args_get(a,b){span(a,args.length*4);span(b,argBytes);let i=0;for(const x of args){u32(a+i*4,b);span(b,x.length).set(x);b+=x.length;i++;}return 0;},
+  clock_time_get(id,precision,p){if(id!==0&&id!==1)return ERR.INVAL;u64(p,0n);return 0;},
+  fd_close(fd){if(file(fd)){closed=true;return 0;}if(fd===0||fd===1||fd===2)return 0;return ERR.BADF;},
+  fd_fdstat_get(fd,p){if(fd!==0&&fd!==1&&fd!==2&&fd!==3&&!file(fd))return ERR.BADF;const d=view(p,24);span(p,24).fill(0);d.setUint8(0,fd===3?3:fd===4?4:2);const rw=(1n<<1n)|(1n<<2n)|(1n<<5n)|(1n<<6n)|(1n<<21n),directory=(1n<<13n)|(1n<<18n)|(1n<<21n);d.setBigUint64(8,fd===3?directory:fd===4?rw:fd===0?2n:64n,true);d.setBigUint64(16,fd===3?rw:0n,true);return 0;},
+  fd_fdstat_set_flags(fd,flags){return (fd===0||fd===1||fd===2||file(fd))&&!(flags&~31)?0:ERR.BADF;},
+  fd_prestat_get(fd,p){if(fd!==3)return ERR.BADF;span(p,8).fill(0);u32(p+4,1);return 0;},
+  fd_prestat_dir_name(fd,p,n){if(fd!==3||n!==1)return ERR.BADF;span(p,1)[0]=46;return 0;},
+  path_open(fd,dirflags,path,n,oflags,rightsBase,rightsInh,fdflags,result){
+   if(fd!==3||n<1||n>32||dirflags&~1||oflags&2||oflags&~13||fdflags&~31)return ERR.NOTCAPABLE;
+   let name;try{name=dec.decode(span(path,n));}catch{return ERR.INVAL;}
+   if(name!=='output.wav'&&name!=='./output.wav')return ERR.NOTCAPABLE;
+   if(opened&&!closed)return ERR.NOTCAPABLE;if(oflags&8){size=0;out.fill(0);}opened=true;closed=false;pos=0;u32(result,4);return 0;
+  },
+  fd_seek(fd,offset,whence,res){if(!file(fd)||typeof offset!=='bigint'||whence<0||whence>2)return ERR.BADF;const target=offset+BigInt(whence===0?0:whence===1?pos:size);if(target<0n||target>BigInt(MAX_FILE))return ERR.INVAL;pos=Number(target);u64(res,target);return 0;},
+  fd_write(fd,p,n,result){
+   if(fd!==1&&fd!==2&&!file(fd))return ERR.BADF;const vs=vectors(p,n),len=vs.reduce((x,a)=>x+a.length,0);if(fd===1||fd===2){if(stdioBytes+len>MAX_LOG)return ERR.NOSPC;stdioBytes+=len;u32(result,len);return 0;}
+   if(pos+len>MAX_FILE||written+len>MAX_FILE*2)return ERR.NOSPC;written+=len;
+   for(const a of vs){out.set(a,pos);pos+=a.length;}size=Math.max(size,pos);u32(result,len);return 0;
+  },
+  fd_read(fd,p,n,result){if(fd===0){u32(result,0);return 0;}if(!file(fd))return ERR.BADF;const vs=vectors(p,n);let total=0;for(const v of vs){const len=Math.max(0,Math.min(v.length,size-pos));v.set(out.subarray(pos,pos+len));pos+=len;total+=len;if(len<v.length)break;}u32(result,total);return 0;},
+  proc_exit(code){exitCode=code;throw EXIT;}
+ };
+ let wave=null,success=false;
+ try{
+  try{instance=await WebAssembly.instantiate(module,{wasi_snapshot_preview1:wasi});instance.exports._start();}
+  catch(e){if(e!==EXIT)throw Error('Speech synthesis failed');}
+  if((exitCode!==null&&exitCode!==0)||!opened||size<44||size>MAX_FILE)throw Error('No valid bounded speech waveform');
+  wave=out.slice(0,size);const metadata=validatePCM(wave);success=true;return {wave,metadata};
+ }finally{if(!success&&wave)wave.fill(0);out.fill(0);for(const x of args)x.fill(0);if(instance)mem().fill(0);instance=null;}
+}
+function validatePCM(wave){
+ if(!(wave instanceof Uint8Array)||wave.length<44||wave.length>MAX_FILE)throw Error('Invalid waveform length');
+ const d=new DataView(wave.buffer,wave.byteOffset,wave.byteLength),id=p=>String.fromCharCode(...wave.subarray(p,p+4));
+ if(id(0)!=='RIFF'||id(8)!=='WAVE'||d.getUint32(4,true)+8!==wave.length)throw Error('Invalid WAV header');
+ let fmt=null,data=null,pos=12;while(pos+8<=wave.length){const k=id(pos),len=d.getUint32(pos+4,true),begin=pos+8,end=begin+len;if(end>wave.length)throw Error('Invalid WAV chunk');if(k==='fmt '){if(fmt||len<16)throw Error('Invalid format');fmt={code:d.getUint16(begin,true),channels:d.getUint16(begin+2,true),rate:d.getUint32(begin+4,true),byteRate:d.getUint32(begin+8,true),align:d.getUint16(begin+12,true),bits:d.getUint16(begin+14,true)};}if(k==='data'){if(data)throw Error('Duplicate audio');data={begin,len};}pos=end+(len&1);}
+ if(!fmt||!data||fmt.code!==1||fmt.channels!==1||fmt.bits!==16||fmt.align!==2||fmt.byteRate!==fmt.rate*2||fmt.rate<8000||fmt.rate>48000||!data.len||data.len%2||data.len/(fmt.rate*2)>65)throw Error('Unsupported speech PCM');
+ let peak=0;for(let i=data.begin;i<data.begin+data.len;i+=2)peak=Math.max(peak,Math.abs(d.getInt16(i,true)));if(peak<5)throw Error('Silent speech waveform');
+ return {sampleRate:fmt.rate,channels:fmt.channels,frames:data.len/2,seconds:data.len/(fmt.rate*2),peak};
+}
+
+ // An opaque, network-denied frame. No external requests and no DOM from its parent.
+ let channel=null,engine=null,busy=false,lastId=0;
+ const exact=(d,k)=>d&&typeof d==='object'&&!Array.isArray(d)&&Object.keys(d).sort().join(',')===k.split(',').sort().join(',');
+ addEventListener('message',e=>{
+  if(channel||e.source!==parent||e.origin!=='https://chatternet.co.uk'||e.data!=='ct-offline-reader-v1'||e.ports.length!==1)return;
+  try{void parent.document;return;}catch{}
+  channel=e.ports[0];channel.onmessage=async e=>{
+   const d=e.data;if(busy)return;busy=true;
+   try{
+    if(!engine&&exact(d,'type,bytes')&&d.type==='prepare'&&d.bytes instanceof ArrayBuffer){engine=await verifiedFliteModule(new Uint8Array(d.bytes));channel.postMessage({type:'verified',sha:EXACT_FLITE_SHA});return;}
+    if(engine&&exact(d,'type,id,text')&&d.type==='speak'&&Number.isSafeInteger(d.id)&&d.id===lastId+1&&typeof d.text==='string'){lastId=d.id;const r=await synthesizeInMemory(engine,d.text,'awb');channel.postMessage({type:'wave',id:d.id,bytes:r.wave.buffer,metadata:r.metadata},[r.wave.buffer]);return;}
+    channel.postMessage({type:'failed'});
+   }catch{channel.postMessage({type:'failed'});}finally{busy=false;}
+  };channel.start();channel.postMessage({type:'connected'});
+ });
+</script>
