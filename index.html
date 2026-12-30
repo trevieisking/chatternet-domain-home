@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-LlRnwozL3xxmGTCXCq0wDCBOX9YH++U8wi0uWsSgnm0='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qhyPlkK6kju/0BNWPeit8ne6m1KRYR87AdfoNwN0RBA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3331,7 +3331,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
    const current=()=>still()&&n===now&&profileView?.id===data.id&&profileView.tab===kind&&panel.isConnected;
    if(kind==='about'){panel.append(node('h3','About'));const about=node('p',data.about||'No About details entered.');panel.append(about);const chars=[...data.about];if(chars.length>180){let expanded=false;const b=postButton('Read more',()=>{if(!current())return;expanded=!expanded;about.textContent=expanded?data.about:chars.slice(0,180).join('')+'…';b.textContent=expanded?'Show less':'Read more';b.setAttribute('aria-expanded',String(expanded));});b.setAttribute('aria-expanded','false');about.textContent=chars.slice(0,180).join('')+'…';panel.append(b);}if(own){showWebsiteLinks115(panel,current,token,data.id,()=>select('about'));panel.append(node('h3','More about me'));showProfileQuestions(panel,current,data);}}
    else if(kind==='posts'){panel.append(node('h3','Profile posts'));if(own){panel.append(postButton('Manage my posts',()=>loadWriter('personal',null,true)),ctHomeLink('Open Feed','feed'));void personalPosts(current);}else panel.append(node('p','Other members’ profile-post projection is not connected yet.'));}
-   else if(kind==='media'){panel.append(node('h3','Profile media'));if(own){panel.append(ctHomeLink('Add photos','media'),ctHomeLink('Add videos','media'));const gallery=node('section');gallery.className='profile-gallery';gallery.append(node('h4','Photos'));const videos=node('section');videos.className='profile-gallery';videos.append(node('h4','Videos'),node('p','Saved original profile videos are not connected yet.'),ctHomeLink('Open Media','media'));loadProfileCollections119(panel,current,token,data.id,open=>{for(const el of [gallery,videos]){el.hidden=open;el.style.display=open?'none':'';}});panel.append(gallery,videos);void loadOwnGallery(token,current,gallery,true);}else panel.append(node('p','Other members’ profile media is not connected. No private gallery is shown.'));}
+   else if(kind==='media'){panel.append(node('h3','Profile media'));if(own){panel.append(ctHomeLink('Add photos','media'),ctHomeLink('Add videos','media'));const gallery=node('section');gallery.className='profile-gallery';gallery.append(node('h4','Photos'));const videos=node('section');videos.className='profile-gallery';videos.append(node('h4','Videos'),node('p','Saved original profile videos are not connected yet.'),ctHomeLink('Open Media','media'));loadProfileCollections119(panel,current,token,data.id,open=>{for(const el of [gallery,videos]){el.hidden=open;el.style.display=open?'none':'';}});panel.append(gallery,videos);void loadOwnGallery(token,current,gallery,true,null,null,()=>select('media'));}else panel.append(node('p','Other members’ profile media is not connected. No private gallery is shown.'));}
    else panel.append(node('h3','Profile friends'),node('p','The profile Friends tab connection is pending. No friend records are displayed here.'),ctHomeLink('Open Friends','friends'));
   }
   select(first);
@@ -3422,12 +3422,88 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
 
  let privateMediaView=null;
  function clearPrivateMedia(){privateMediaView=null;}
- async function loadOwnGallery(token,still,host=memberOutput,grid=false,photoSearch=null,collectionRows=null){
+ function galleryUploadPanel120(host,still,token,afterSave){
+  const section=node('section');section.className='member-card';section.setAttribute('aria-label','Private gallery uploads');
+  const status=node('p','Checking your private gallery uploads…');status.setAttribute('role','status');
+  const entries=node('div');let seq=0,pending=null,rows=[],ready=false;
+  const current=()=>still()&&section.isConnected&&token===grant&&!document.hidden;
+  const validPending=x=>gdExact112(x,['id','requestId','state','bytes','caption','alt','itemAvailable'])&&gdUuid112(x.id)&&gdUuid112(x.requestId)&&['reserved','claimed','committed','cancelled','withdrawn'].includes(x.state)&&Number.isInteger(x.bytes)&&x.bytes>=20&&x.bytes<=131072&&typeof x.caption==='string'&&[...x.caption].length<=500&&typeof x.alt==='string'&&[...x.alt].length<=240&&typeof x.itemAvailable==='boolean';
+  const validRow=x=>gdExact112(x,['id','caption','alt','state','revision'])&&gdUuid112(x.id)&&typeof x.caption==='string'&&[...x.caption].length<=500&&typeof x.alt==='string'&&[...x.alt].length<=240&&['active','archived'].includes(x.state)&&/^[a-f0-9]{32}$/.test(x.revision);
+  const add=postButton('Upload gallery photo',()=>editUpload(null));add.disabled=true;
+  const refreshButton=postButton('Refresh gallery uploads',()=>void refresh());
+  section.append(node('h4','Private gallery uploads'),node('p','Add a prepared photo to your existing Stream Bandit gallery. Only you can see it here. Uploaded photos can be edited or archived; archiving keeps the private file.'),add,refreshButton,status,entries);host.append(section);
+  async function refresh(){if(!current())return;const n=++seq;add.disabled=true;ready=false;entries.replaceChildren();status.textContent='Checking your private gallery uploads…';
+   try{const [p,m]=await Promise.all([api('private-gallery-upload-pending',{},token),api('private-gallery-upload-manage-list',{},token)]);if(!current()||n!==seq)return;
+    if(p?.ok!==true||!gdExact112(p.data,['pending'])||p.data.pending!==null&&(!validPending(p.data.pending)||!['reserved','claimed'].includes(p.data.pending.state))||m?.ok!==true||!gdExact112(m.data,['items'])||!Array.isArray(m.data.items)||m.data.items.length>24||!m.data.items.every(validRow)||new Set(m.data.items.map(x=>x.id)).size!==m.data.items.length)throw Error();
+    pending=p.data.pending;rows=m.data.items;ready=true;render();
+   }catch{if(current()&&n===seq)status.textContent='Could not verify private gallery uploads. Refresh to try again.';}
+  }
+  function render(){if(!current()||!ready)return;entries.replaceChildren();add.disabled=!!pending;status.textContent=pending?'One upload is awaiting completion. You can recover it or stop it.':rows.length?'Your saved gallery uploads.':'No new gallery uploads saved yet.';
+   if(pending){const p=pending,card=node('article');card.className='member-card';card.append(node('h5',p.caption||p.alt||'Pending private gallery photo'),node('p',p.state==='reserved'?'Photo reserved. Reselect the exact same file and details or cancel the reservation.':'Upload was started. Check whether the stored photo can be verified before trying again.'));
+    if(p.state==='reserved')card.append(postButton('Continue reserved upload',()=>editUpload(p)),postButton('Cancel reservation',()=>confirmPending(p,'cancel')));
+    else card.append(postButton('Check pending upload',()=>void resume(p,card)),postButton('Withdraw pending upload',()=>confirmPending(p,'withdraw')));
+    entries.append(card);
+   }
+   for(const r of rows){const row=node('article');row.className='member-card';row.append(node('h5',r.caption||r.alt||'Gallery photo'),node('p',r.state==='active'?'Private · In gallery':'Archived · Private file retained'),postButton('Edit gallery photo',()=>manage(r,'edit')),postButton(r.state==='active'?'Archive gallery photo':'Restore gallery photo',()=>manage(r,r.state==='active'?'archive':'restore')));entries.append(row);}
+  }
+  function finish(){if(current()){if(afterSave)afterSave();else void refresh();}}
+  async function resume(p,card){if(!current()||!ready||pending?.id!==p.id)return;for(const b of card.querySelectorAll('button'))b.disabled=true;status.textContent='Checking the current stored photo…';
+   try{const r=await api('private-gallery-upload-resume',{id:p.id},token);if(!current())return;if(r?.ok!==true||!validPending(r.data)||r.data.id!==p.id)throw Error();if(r.data.state==='committed'&&r.data.itemAvailable){finish();return;}if(r.data.state!=='claimed')await refresh();else{status.textContent='The upload is still awaiting verified storage. No second upload was started.';for(const b of card.querySelectorAll('button'))b.disabled=false;}}
+   catch{if(current()){status.textContent='Could not confirm the stored photo. Check again or withdraw. No second upload was started.';for(const b of card.querySelectorAll('button'))b.disabled=false;}}
+  }
+  function confirmPending(p,kind){if(!current()||!ready||pending?.id!==p.id||parityDialog)return;
+   parityOverlay(kind==='cancel'?'Cancel gallery reservation':'Withdraw gallery upload',current,({body,foot,live,close})=>{
+    body.append(node('p',kind==='cancel'?'Cancel this reservation before a file is uploaded.':'Withdraw this pending upload. It will never be added to your gallery, even if the upload finishes later. Any stored file may remain until safe cleanup is available.'));
+    const check=parityField(body,'Confirm '+(kind==='cancel'?'reservation cancellation':'upload withdrawal'),'checkbox');const note=node('p');note.setAttribute('role','status');foot.append(note);
+    const b=postButton('Confirm '+(kind==='cancel'?'cancellation':'withdrawal'),async()=>{if(!live()||b.disabled||!check.checked)return;b.disabled=check.disabled=true;try{const r=await api('private-gallery-upload-'+kind,{id:p.id,confirm:true},token);if(!live())return;if(r?.ok!==true||r.data?.id!==p.id||r.data[kind==='cancel'?'cancelled':'withdrawn']!==true)throw Error();close();finish();}catch{if(live()){note.textContent='Could not confirm the change. Close and refresh to check its current status.';}}});
+    b.disabled=true;check.onchange=()=>b.disabled=!check.checked;foot.append(b);
+   });
+  }
+  function editUpload(p){if(!current()||!ready||parityDialog||p?.state==='claimed'||p&&pending?.id!==p.id||!p&&pending)return;
+   parityOverlay('Upload private gallery photo',current,({body,foot,live,close})=>{
+    body.append(node('p','Only me · A prepared WebP copy is saved in your existing private gallery. Choose PNG, JPEG or WebP up to 2 MB. Nothing is published.'));const file=parityField(body,'Choose gallery photo','file');file.accept='image/png,image/jpeg,image/webp';
+    const cap=parityField(body,'Photo caption','textarea',null,p?.caption??'');cap.maxLength=500;const alt=parityField(body,'Image description (alt text)','text',null,p?.alt??'');alt.maxLength=240;
+    const rights=parityField(body,'I own this image or have permission to upload it','checkbox');const preview=node('div');preview.setAttribute('aria-label','Prepared gallery photo');body.append(preview);
+    const note=node('p','Choose your photo.');note.setAttribute('role','status');foot.append(note);
+    let prepared=null,epoch=0,busy=false,request=null;const requestId=p?.requestId??crypto.randomUUID();
+    const save=postButton('Save private gallery photo',async()=>{if(!live()||busy||!prepared||!rights.checked&&!request)return;if(!request)request={requestId,caption:cap.value.trim(),alt:alt.value.trim(),rights:true,webp:prepared};
+     busy=true;save.disabled=true;for(const e of [file,cap,alt,rights])e.disabled=true;note.textContent='Uploading and verifying your private gallery photo…';
+     try{const r=await api('private-gallery-upload-submit',request,token);if(!live())return;if(r?.ok!==true||!validPending(r.data)||r.data.requestId!==requestId)throw Error();
+      if(r.data.state==='committed'&&r.data.itemAvailable){request=null;prepared=null;close();finish();return;}
+      note.textContent=r.data.state==='claimed'?'Upload started but not yet verified. Close and check pending upload.':'This upload is not active. Close and refresh to check its current status.';save.disabled=true;
+     }catch{if(live()){note.textContent='Could not confirm the upload. Retry this exact request, or close and refresh to check the pending upload.';save.textContent='Retry same upload';save.disabled=false;}}
+     finally{busy=false;}
+    });save.disabled=true;foot.append(save);const enable=()=>save.disabled=busy||!prepared||!rights.checked;rights.onchange=enable;
+    file.onchange=async()=>{if(!live()||busy||request)return;const n=++epoch;prepared=null;enable();preview.replaceChildren();note.textContent='Preparing photo…';
+     try{const v=await prepare(file.files?.[0]);if(!live()||n!==epoch)return;prepared=v;preview.append(coverImage(v,'Prepared gallery photo preview'));note.textContent='Photo ready. Confirm the rights and save.';enable();}
+     catch{if(live()&&n===epoch)note.textContent='Could not prepare that photo. Choose a valid PNG, JPEG or WebP up to 2 MB.';}
+    };
+   });
+  }
+  function manage(r,op){if(!current()||!ready||parityDialog||!rows.some(x=>x.id===r.id&&x.revision===r.revision))return;const title=op==='edit'?'Edit gallery photo':op==='archive'?'Archive gallery photo':'Restore gallery photo';
+   parityOverlay(title,current,({body,foot,live,close})=>{
+    body.append(node('p',op==='edit'?'Edit the caption and description. The original private image stays unchanged.':op==='archive'?'Hide this photo from your gallery and photo collections. The private file is retained.':'Restore this photo to your private gallery. Nothing is published.'));
+    let c=null,l=null,confirmation=null;if(op==='edit'){c=parityField(body,'Photo caption','textarea',null,r.caption);c.maxLength=500;l=parityField(body,'Image description (alt text)','text',null,r.alt);l.maxLength=240;}else{body.append(node('strong',r.caption||r.alt||'Gallery photo'));confirmation=parityField(body,'Confirm '+op,'checkbox');}
+    const note=node('p');note.setAttribute('role','status');foot.append(note);let payload=null,busy=false;
+    const save=postButton(op==='edit'?'Save photo details':'Confirm '+op,async()=>{if(!live()||busy||confirmation&&!confirmation.checked&&!payload)return;
+     if(!payload)payload={id:r.id,expected:r.revision,requestId:crypto.randomUUID(),operation:op,caption:c?c.value.trim():r.caption,alt:l?l.value.trim():r.alt,confirm:true};
+     busy=true;save.disabled=true;for(const e of [c,l,confirmation])if(e)e.disabled=true;
+     try{const x=await api('private-gallery-upload-manage',payload,token);if(!live())return;if(x?.ok!==true||!validRow(x.data)||x.data.id!==r.id||x.data.caption!==payload.caption||x.data.alt!==payload.alt||x.data.state!==(op==='archive'?'archived':op==='restore'?'active':r.state))throw Error();close();finish();}
+     catch{if(live()){note.textContent='Could not confirm the change. Retry this exact request or close and refresh.';save.textContent='Retry same change';save.disabled=false;}}
+     finally{busy=false;}
+    });if(confirmation){save.disabled=true;confirmation.onchange=()=>save.disabled=!confirmation.checked;}foot.append(save);
+   });
+  }
+  void refresh();
+ }
+
+ async function loadOwnGallery(token,still,host=memberOutput,grid=false,photoSearch=null,collectionRows=null,onGalleryChange=null){
   if(!still())return;
   const shelf=node('section');shelf.className='member-card';shelf.setAttribute('aria-label',collectionRows?'Collection gallery':'Original private gallery');const note=node('p','Checking your existing gallery…');note.setAttribute('role','status');
   shelf.append(node('h3',collectionRows?'Collection photos':'My original gallery'),node('p',collectionRows?'These photos remain in your existing private gallery.':'Photos from your existing Stream Bandit gallery. Only you can open them here; their original records are unchanged.'),note);host.append(shelf);
   const rowOK=x=>x&&Object.keys(x).sort().join(',')==='alt,caption,id,revision'&&groupIdOK(x.id)&&typeof x.revision==='string'&&/^[0-9a-f]{32}$/.test(x.revision)&&typeof x.alt==='string'&&[...x.alt].length<=240&&typeof x.caption==='string'&&[...x.caption].length<=500;
   const alive=()=>still()&&shelf.isConnected;
+  if(!collectionRows)galleryUploadPanel120(shelf,alive,token,onGalleryChange);
   const list=async()=>{const r=await api('own-gallery-list',{},token);if(!alive()||r?.ok!==true||!Array.isArray(r.data)||r.data.length>24||new Set(r.data.map(x=>x?.id)).size!==r.data.length||!r.data.every(rowOK))throw Error();return r.data;};
   const current=async()=>{const r=await api('status',{},token);if(!alive()||r?.ok!==true||r.expires_at*1000!==expires)throw Error();};
   try{
@@ -3453,7 +3529,13 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
     const open=registerPhoto100(card,{title:row.caption||row.alt||'Gallery image',description:row.caption&&row.alt?row.caption+' · '+row.alt:row.caption||row.alt,alt:row.alt,still:()=>alive()&&card.isConnected,
      read:async(valid,signal)=>{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action:'own-gallery-image',item:row.id,revision:row.revision}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])});const mime=r.headers.get('content-type')?.split(';')[0];if(!r.ok||!valid()||!['image/png','image/jpeg','image/webp'].includes(mime))throw Error();const b=await r.blob();if(!valid()||b.type!==mime)throw Error();return b;},
      verify:async valid=>{const fresh=await list();await current();if(!valid()||!fresh.some(x=>JSON.stringify(x)===JSON.stringify(row)))throw Error();}});
-    if(photoSearch)card.dataset.ctPhotoSearch98=row.caption+' '+row.alt;card.append(holder,node('p',row.caption||row.alt||'Gallery image'),button,open,state);items.append(card);if(auto.length<3)auto.push(show);
+    const download=postButton('Download stored copy',async()=>{if(!alive()||!card.isConnected||download.disabled)return;download.disabled=true;state.textContent='Checking your current stored photo…';let temporary=null;
+     try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action:'own-gallery-image',item:row.id,revision:row.revision}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
+      const mime=r.headers.get('content-type')?.split(';')[0],extensions={'image/png':'png','image/jpeg':'jpg','image/webp':'webp'};if(!r.ok||!Object.hasOwn(extensions,mime))throw Error();const b=await r.blob();if(!alive()||!card.isConnected)return;if(b.type!==mime||b.size<20||b.size>3145728)throw Error();const bitmap=await createImageBitmap(b);bitmap.close();const fresh=await list();await current();if(!alive()||!card.isConnected||!fresh.some(x=>JSON.stringify(x)===JSON.stringify(row)))throw Error();
+      temporary=URL.createObjectURL(b);const link=node('a');link.href=temporary;link.download='chatternet-gallery-photo.'+extensions[mime];document.body.append(link);try{link.click();}finally{link.remove();}state.textContent='Stored photo download requested. Your gallery is unchanged.';
+     }catch{if(alive()&&card.isConnected)state.textContent='Stored photo unavailable. Refresh the gallery to check current access.';}finally{if(temporary){const release=temporary;setTimeout(()=>URL.revokeObjectURL(release),1000);}if(alive()&&card.isConnected)download.disabled=false;}
+    });
+    if(photoSearch)card.dataset.ctPhotoSearch98=row.caption+' '+row.alt;card.append(holder,node('p',row.caption||row.alt||'Gallery image'),button,open,download,state);items.append(card);if(auto.length<3)auto.push(show);
    }
    if(photoSearch)photoSearch();for(const show of auto){if(!alive())return;await show();}
   }catch{if(alive()){shelf.replaceChildren(node('h3',collectionRows?'Collection photos':'My original gallery'),node('p','Your original gallery could not be checked. Refresh to try again.'));}}
@@ -3471,7 +3553,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   const add=postButton('Add an image',()=>openPrivatePhoto('create',source));add.disabled=true;memberOutput.append(add);
   const shelf=node('section');shelf.className='member-card';shelf.setAttribute('aria-label','My Photos');shelf.append(node('h3','My Photos'));memberOutput.append(shelf);
   const note=node('p','Checking your current photo access…');note.setAttribute('role','status');shelf.append(note);
-  void loadOwnGallery(token,still,memberOutput,true,draw);
+  void loadOwnGallery(token,still,memberOutput,true,draw,null,()=>loadPrivateMedia(tab,mine));
   if(!await photoSourceCheck(source)){if(still())note.textContent='Private photos are unavailable. Refresh to check access.';return;}
   try{const r=await api('private-photo-list',{},token);if(!still())return;
    if(r?.ok!==true||!Array.isArray(r.data)||r.data.length>24||!r.data.every(photoRowOK))throw Error('Unavailable');
