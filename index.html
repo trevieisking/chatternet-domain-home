@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-CAMCnlslswgZZQyZNrWiMluyqidQavhci1+PnmtCBC0='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-gfbRsGtMGajCLzt7cJEl/OLznV7nQ7AGR+Epg+KkywU='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3304,6 +3304,25 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  const videoRows121=a=>Array.isArray(a)&&a.length<=24&&a.every(validVideoRow121)&&new Set(a.map(x=>x.id)).size===a.length;
  const sameVideoRow121=(a,b)=>validVideoRow121(a)&&validVideoRow121(b)&&Object.keys(a).every(k=>a[k]===b[k]);
  const videoCollectionResult121=(r,id)=>r?.ok===true&&gdExact112(r.data,['ownerId','revision','collections','gallery'])&&r.data.ownerId===id&&collectionsValid119(r.data.collections)&&videoRows121(r.data.gallery)&&(r.data.revision===null?r.data.collections.length===0:gdUuid112(r.data.revision));
+ const RANGE_122=4194304;
+ function rangeTicket122(x,row){return gdExact112(x,['id','revision','rangeKey','size','mime','chunkBytes'])&&x.id===row.id&&x.revision===row.revision&&typeof x.rangeKey==='string'&&/^[0-9a-f]{64}$/.test(x.rangeKey)&&x.size===row.size&&x.size>6000000&&x.size<=52428800&&x.mime===row.mime&&x.chunkBytes===RANGE_122;}
+ async function checkRange122(row,token,alive,signal){
+  const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action:'own-gallery-video-range-check',item:row.id,revision:row.revision}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])});
+  if(!alive()||!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error();const v=await r.json();if(!alive()||v?.ok!==true||!rangeTicket122(v.data,row))throw Error();return v.data;
+ }
+ async function loadRangeBlob122(row,x,alive,note){
+  let parts=[];try{const ticket=await checkRange122(row,x.token,alive,x.abort.signal);if(!alive())throw Error();x.rangeTicket=ticket;
+   for(let offset=0;offset<row.size;offset+=RANGE_122){
+    if(!alive())throw Error();const end=Math.min(row.size-1,offset+RANGE_122-1),length=end-offset+1,expected='bytes '+offset+'-'+end+'/'+row.size;
+    note.textContent='Loading private video: '+Math.floor(offset/row.size*100)+'%';
+    const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+x.token},body:JSON.stringify({action:'own-gallery-video-range',item:row.id,revision:row.revision,rangeKey:ticket.rangeKey,offset}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([x.abort.signal,AbortSignal.timeout(20000)])});
+    if(!alive()||r.status!==206||r.headers.get('content-range')!==expected||r.headers.get('content-type')?.split(';')[0]!==row.mime||r.headers.has('content-length')&&Number(r.headers.get('content-length'))!==length)throw Error();
+    const chunk=await r.blob();if(!alive()||chunk.size!==length||chunk.type!==row.mime)throw Error();parts.push(chunk);
+   }
+   const fresh=await checkRange122(row,x.token,alive,x.abort.signal);if(!alive()||fresh.rangeKey!==ticket.rangeKey)throw Error();const blob=new Blob(parts,{type:row.mime});if(blob.size!==row.size)throw Error();note.textContent='Video loaded. Verifying current access…';return blob;
+  }finally{parts.length=0;}
+ }
+
  let savedVideo121=null;
  function closeSavedVideo121(restore=false,message=''){
   const x=savedVideo121;if(!x)return;savedVideo121=null;clearInterval(x.timer);x.abort.abort();if(x.video){x.video.pause();x.video.removeAttribute('src');x.video.load();}if(x.url){URL.revokeObjectURL(x.url);x.url=null;}
@@ -3313,21 +3332,23 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  async function fetchOwnVideoRows121(token,still){const r=await api('own-gallery-video-list',{},token);if(!still()||r?.ok!==true||!videoRows121(r.data))throw Error();return r.data;}
  function paintVideoCards121(host,rows,still,token){
   for(const row of rows){const card=node('article');card.className='member-card';const status=node('p');status.setAttribute('role','status');
-   const open=postButton('Open saved video',()=>void openSavedVideo121(row,card,open,status,still,token));open.disabled=!row.canPlay;
-   card.append(node('h5',row.caption||row.alt||'Gallery video'),node('p',row.alt||'Gallery video'),node('small',row.canPlay?'Private · Ready to open':'Private · Large video playback not connected yet'),open,status);host.append(card);
+   const open=postButton(row.canPlay?'Open saved video':'Check and open large video',()=>void openSavedVideo121(row,card,open,status,still,token));
+   card.append(node('h5',row.caption||row.alt||'Gallery video'),node('p',row.alt||'Gallery video'),node('small',row.canPlay?'Private · Ready to open':'Private · Load in verified sections'),open,status);host.append(card);
   }
  }
  async function openSavedVideo121(row,card,button,status,still,token){
-  if(!still()||token!==grant||document.hidden||!card.isConnected||!validVideoRow121(row)||!row.canPlay)return;
+  if(!still()||token!==grant||document.hidden||!card.isConnected||!validVideoRow121(row))return;
   closeSavedVideo121();const player=node('section');player.className='ct-local-video-player100';player.setAttribute('aria-label','Saved video player');const stage=node('div'),note=node('p','Checking your current private video…');note.setAttribute('role','status');
   player.append(node('h4',row.caption||row.alt||'Gallery video'),stage,note,postButton('Close saved video',()=>closeSavedVideo121(true)));card.append(player);button.disabled=true;status.textContent='';
   const x={row,card,button,status,player,still,token,url:null,video:null,timer:null,abort:new AbortController()};savedVideo121=x;
   const alive=()=>savedVideo121===x&&still()&&token===grant&&!document.hidden&&card.isConnected;
-  const check=async()=>{const fresh=await fetchOwnVideoRows121(token,alive);if(!alive()||!fresh.some(y=>sameVideoRow121(y,row)))throw Error();};
+  const check=async()=>{const fresh=await fetchOwnVideoRows121(token,alive);if(!alive()||!fresh.some(y=>sameVideoRow121(y,row)))throw Error();if(!row.canPlay){const t=await checkRange122(row,token,alive,x.abort.signal);if(!alive()||!x.rangeTicket||t.rangeKey!==x.rangeTicket.rangeKey)throw Error();}};
   let pending=null;
-  try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action:'own-gallery-video-play',item:row.id,revision:row.revision}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([x.abort.signal,AbortSignal.timeout(20000)])});
-   if(!alive()||!r.ok||r.headers.get('content-type')?.split(';')[0]!==row.mime||r.headers.has('content-length')&&Number(r.headers.get('content-length'))!==row.size)throw Error();
-   const blob=await r.blob();if(!alive()||blob.type!==row.mime||blob.size!==row.size)throw Error();
+  try{let blob;
+   if(!row.canPlay){blob=await loadRangeBlob122(row,x,alive,note);}
+   else{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({action:'own-gallery-video-play',item:row.id,revision:row.revision}),mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.any([x.abort.signal,AbortSignal.timeout(20000)])});
+    if(!alive()||!r.ok||r.headers.get('content-type')?.split(';')[0]!==row.mime||r.headers.has('content-length')&&Number(r.headers.get('content-length'))!==row.size)throw Error();blob=await r.blob();}
+   if(!alive()||blob.type!==row.mime||blob.size!==row.size)throw Error();
    pending=URL.createObjectURL(blob);const v=node('video');v.controls=false;v.playsInline=true;v.preload='metadata';v.style.width='100%';v.style.maxWidth='100%';v.setAttribute('aria-label','Private saved video');v.disableRemotePlayback=true;v.controlsList='nodownload noremoteplayback';x.video=v;
    // Do not attach a playable source until current permissions match the verified byte response.
    await check();if(!alive())return;const ready=new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error()),12000);v.addEventListener('loadedmetadata',()=>{clearTimeout(t);resolve();},{once:true});v.addEventListener('error',()=>{clearTimeout(t);reject(Error());},{once:true});x.abort.signal.addEventListener('abort',()=>{clearTimeout(t);reject(Error());},{once:true});});
@@ -3342,7 +3363,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  function loadOwnVideos121(host,still,token){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','My saved gallery videos');const note=node('p','Checking your private video gallery…');note.setAttribute('role','status');const list=node('div');let seq=0;
   const current=()=>still()&&box.isConnected&&token===grant&&!document.hidden;
-  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing gallery. Clips up to 6 MB can open here. Larger, Mux and external video sources are not connected yet.'),refresh,note,list);host.append(box);
+  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Mux and external sources are not connected yet.'),refresh,note,list);host.append(box);
   async function load(){if(!current())return;closeSavedVideo121();const n=++seq;list.replaceChildren();note.textContent='Checking your private video gallery…';try{const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;note.textContent=rows.length?'Only you can see these saved videos.':'No verified direct gallery videos found.';paintVideoCards121(list,rows,current,token);}catch{if(current()&&n===seq)note.textContent='Your private video gallery could not be checked. Refresh to try again.';}}
   void load();
  }
