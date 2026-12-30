@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-9IrJqdfw0d+2kpqDNOaeJUrRqS2kC8YM1yL4F6WZvcU='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RwKEKHG58Y3KZVeWZk0HntY47wQ7JHJDno0LTgHMqvs='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3163,6 +3163,44 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  const settingAudience97=[['','Choose a draft audience'],['owner','Only me'],['selected','Only members I choose'],['friends','Friends'],['subscribers','Subscribers only'],['public','Public']];
  let pendingOwnProfileTab97=null;
  function settingsAudienceLabel97(x){return ({owner:'Only me',selected:'Selected members',community:'Admitted community members'})[x]??'Not verified';}
+ const detailsTools130=(()=>{
+  const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
+  const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
+  const text=(x,max)=>typeof x==='string'&&[...x].length<=max&&x===x.trim()&&!/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(x);
+  const valid=(t,i)=>text(t,60)&&text(i,150);
+  const result=(x,id)=>exact(x,['ownerId','revision','town','interests'])&&uuid(id)&&x.ownerId===id&&valid(x.town,x.interests)&&(x.revision===null?x.town===''&&x.interests==='':uuid(x.revision));
+  return {valid,result};
+ })();
+ async function readDetails130(still,token,id){
+  if(!still()||document.hidden||grant!==token)throw Error();
+  const r=await api('private-profile-details-read',{},token);if(!still()||document.hidden||grant!==token||r?.ok!==true||!detailsTools130.result(r.data,id))throw Error();return r.data;
+ }
+ function showDetails130(host,still,token,id,refresh){
+  const box=node('section');box.className='member-card';box.setAttribute('aria-label','Private profile details');const status=node('p','Checking your private details…');status.setAttribute('role','status');const output=node('div');
+  const current=()=>still()&&!document.hidden&&grant===token&&box.isConnected;
+  const edit=postButton('Edit private profile details',()=>void openDetails130(current,token,id,refresh));edit.disabled=true;
+  box.append(node('h3','Town or city and interests'),node('p','Only you can see these optional details. They do not change your profile audience, 20 profile answers or Stream Bandit account.'),status,output,edit);host.append(box);
+  void(async()=>{try{const d=await readDetails130(current,token,id);if(!current())return;output.replaceChildren();for(const [label,key] of [['Town or city','town'],['Interests','interests']]){output.append(node('strong',label),node('p',d[key]||'Not entered'));}status.textContent='Private details verified.';edit.disabled=false;}catch{if(current())status.textContent='Could not verify your private profile details. Refresh to retry.';}})();
+ }
+ async function openDetails130(still,token,id,refresh){
+  const current=()=>still()&&!document.hidden&&grant===token;
+  if(!current()||parityDialog)return;let saved;
+  try{saved=await readDetails130(current,token,id);}catch{if(current())memberFeedback.textContent='Could not verify your private details. Refresh and try again.';return;}
+  if(!current()||parityDialog)return;
+  parityOverlay('Edit private profile details',current,({body,foot,live,close})=>{
+   body.append(node('p','Optional, only you can see these values. Enter a town or city, not a street address. Clearing either field and saving removes that text; nothing becomes public.'));
+   const town=parityField(body,'Town or city (optional)','text',null,saved.town),interests=parityField(body,'Interests (optional)','textarea',null,saved.interests);town.maxLength=60;interests.maxLength=150;
+   const note=node('p');note.setAttribute('role','status');foot.append(note);let pending=null,busy=false;
+   const save=postButton('Save private details',async()=>{if(!live()||busy)return;
+    if(!pending){const t=town.value.trim(),i=interests.value.trim();if(!detailsTools130.valid(t,i)){note.textContent='Check the character limits and use single-line text.';return;}pending={expectedRevision:saved.revision,requestId:crypto.randomUUID(),town:t,interests:i};}
+    busy=true;save.disabled=town.disabled=interests.disabled=true;note.textContent='Saving your private details…';
+    try{const r=await api('private-profile-details-save',pending,token);if(!live())return;if(r?.ok!==true||!detailsTools130.result(r.data,id)||r.data.revision===saved.revision||r.data.town!==pending.town||r.data.interests!==pending.interests)throw Error();close();if(current()&&typeof refresh==='function')refresh();}
+    catch{if(live()){note.textContent='Could not confirm the change. Retry the same save or close and reopen to check current details.';save.disabled=false;save.textContent='Retry same save';}}
+    finally{busy=false;}
+   });foot.append(save);
+  });
+ }
+
  function coreSettings97(still,profile,handlers){
   const panel=node('section');panel.className='card';panel.setAttribute('aria-label','Settings shortcuts');
   panel.append(node('h3','Settings'),node('p','Your account preferences, with the original Settings sections. Connected preferences are edited in their existing secure forms; other fields can be reviewed as private drafts.'));
@@ -3193,8 +3231,8 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
    const pr=section('profile','Profile');pr.append(linked('Edit the 20 profile answers',()=>{const box=memberOutput.querySelector('[aria-label="Profile questions"]');box?.querySelector('button')?.click();}));
    actual(pr,'Display name',profile?.name);actual(pr,'About me',profile?.about);pr.append(linked('Edit connected profile and privacy',handlers?.editProfile));
    draftCheck(pr,'Show About me on my profile','Field-specific visibility is not connected. Current profile visibility stays unchanged.');
-   draftText(pr,'Town or city (optional)',60);draftCheck(pr,'Show town or city on my profile','Field-specific visibility is not connected.');
-   draftText(pr,'Interests (optional)',150);draftCheck(pr,'Show interests on my profile','Field-specific visibility is not connected.');
+   pr.append(node('p','Town or city and interests are saved privately. Field-specific sharing remains unavailable.'));if(handlers?.editDetails)pr.append(linked('Edit private profile details',handlers.editDetails));else pr.append(parityLock('Private profile details unavailable'));
+   for(const label of ['Show town or city on my profile','Show interests on my profile']){const f=parityField(pr,label,'checkbox');f.checked=false;f.disabled=true;f.title='Public sharing is not connected';}
    const privacy=section('privacy','Privacy');actual(privacy,'Who can open my profile?',settingsAudienceLabel97(profile?.audience));privacy.append(linked('Edit connected profile audience',handlers?.editProfile),node('p','This controls profile access, not your post audience. Friends, subscribers and public access are not activated.'));
    draftSelect(privacy,'Who can see the Friends tab on my profile?',[['owner','Only me'],['friends','Friends'],['public','Public']],'This setting cannot grant access to someone who cannot open your profile.');
    draftSelect(privacy,'Who can see my content?',[['item','Use each item’s audience'],['owner','Only me across my content']],'No change to existing content or Dating is made from a draft.');
@@ -3816,7 +3854,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
    if(own){const hash=kind==='about'?'#profile':'#profile&tab='+kind;if(location.hash!==hash)history.replaceState(null,'',location.pathname+hash);}
    for(const t of tabs){if(t.kind===kind)t.a.setAttribute('aria-current','page');else t.a.removeAttribute('aria-current');}
    const current=()=>still()&&n===now&&profileView?.id===data.id&&profileView.tab===kind&&panel.isConnected;
-   if(kind==='about'){panel.append(node('h3','About'));const about=node('p',data.about||'No About details entered.');panel.append(about);const chars=[...data.about];if(chars.length>180){let expanded=false;const b=postButton('Read more',()=>{if(!current())return;expanded=!expanded;about.textContent=expanded?data.about:chars.slice(0,180).join('')+'…';b.textContent=expanded?'Show less':'Read more';b.setAttribute('aria-expanded',String(expanded));});b.setAttribute('aria-expanded','false');about.textContent=chars.slice(0,180).join('')+'…';panel.append(b);}if(own){showWebsiteLinks115(panel,current,token,data.id,()=>select('about'));panel.append(node('h3','More about me'));showProfileQuestions(panel,current,data);}}
+   if(kind==='about'){panel.append(node('h3','About'));const about=node('p',data.about||'No About details entered.');panel.append(about);const chars=[...data.about];if(chars.length>180){let expanded=false;const b=postButton('Read more',()=>{if(!current())return;expanded=!expanded;about.textContent=expanded?data.about:chars.slice(0,180).join('')+'…';b.textContent=expanded?'Show less':'Read more';b.setAttribute('aria-expanded',String(expanded));});b.setAttribute('aria-expanded','false');about.textContent=chars.slice(0,180).join('')+'…';panel.append(b);}if(own){showWebsiteLinks115(panel,current,token,data.id,()=>select('about'));showDetails130(panel,current,token,data.id,()=>select('about'));panel.append(node('h3','More about me'));showProfileQuestions(panel,current,data);}}
    else if(kind==='posts'){panel.append(node('h3','Profile posts'));if(own){panel.append(postButton('Manage my posts',()=>loadWriter('personal',null,true)),ctHomeLink('Open Feed','feed'));void personalPosts(current);}else panel.append(node('p','Other members’ profile-post projection is not connected yet.'));}
    else if(kind==='media'){panel.append(node('h3','Profile media'));if(own){panel.append(ctHomeLink('Add photos','media'),ctHomeLink('Add videos','media'));const gallery=node('section');gallery.className='profile-gallery';gallery.append(node('h4','Photos'));const videos=node('section');videos.className='profile-gallery';videos.append(node('h4','Videos'),ctHomeLink('Open Videos','videos'));const videoShelf=node('section');loadProfileCollections119(panel,current,token,data.id,open=>{if(open)closeSavedVideo121();for(const el of [gallery,videos]){el.hidden=open;el.style.display=open?'none':'';}});panel.append(gallery,videos);loadProfileVideoCollections121(videos,current,token,data.id,open=>{videoShelf.hidden=open;videoShelf.style.display=open?'none':'';});videos.append(videoShelf);void loadOwnGallery(token,current,gallery,true,null,null,()=>select('media'));loadOwnVideos121(videoShelf,current,token,()=>select('media'));}else panel.append(node('p','Other members’ profile media is not connected. No private gallery is shown.'));}
    else panel.append(node('h3','Profile friends'),node('p','The profile Friends tab connection is pending. No friend records are displayed here.'),ctHomeLink('Open Friends','friends'));
@@ -3846,7 +3884,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   }
   async function open(){if(!still()||edit.disabled||profileDialog.open)return;edit.disabled=true;try{const p=await verified();if(!still()||p.id!==state.profileId)throw Error('Unavailable');paint(p);openProfileEditor(p,view,true);}catch{if(still()){info.textContent='Profile visibility could not be verified. Refresh settings to try again.';edit.disabled=download.disabled=true;}}}
   try{const v=await api('status',{},token);if(!still())return;if(v?.ok!==true||v.expires_at*1000!==expires)throw Error('Unavailable');clockAssign116(access,expires,'Current account verified. Session expires ','.');}catch{if(still()){delete access.dataset.ctClock116;clockNodes116.delete(access);access.textContent='Current account could not be verified. Sign in again.';return;}}
-  try{const p=await verified();if(still()){paint(p);renderPrototypeSettings(still,p,{editProfile:open,editReading:()=>reading.querySelector('button')?.click(),editClock:()=>void openClock116(still,token),editReaction:()=>void openReaction117(still,token),editInboxAlert:()=>void openInboxAlert118(still,token),refreshProfile:verified});}}catch{if(still()){info.textContent='Profile visibility is unavailable. Refresh to check current access.';renderPrototypeSettings(still,null,{editProfile:open,editReading:()=>reading.querySelector('button')?.click(),editClock:()=>void openClock116(still,token),editReaction:()=>void openReaction117(still,token),editInboxAlert:()=>void openInboxAlert118(still,token),refreshProfile:verified});}}
+  try{const p=await verified();if(still()){paint(p);showDetails130(memberOutput,still,token,p.id,()=>loadPrivateSettings());renderPrototypeSettings(still,p,{editDetails:()=>void openDetails130(still,token,p.id,()=>loadPrivateSettings()),editProfile:open,editReading:()=>reading.querySelector('button')?.click(),editClock:()=>void openClock116(still,token),editReaction:()=>void openReaction117(still,token),editInboxAlert:()=>void openInboxAlert118(still,token),refreshProfile:verified});}}catch{if(still()){info.textContent='Profile visibility is unavailable. Refresh to check current access.';renderPrototypeSettings(still,null,{editProfile:open,editReading:()=>reading.querySelector('button')?.click(),editClock:()=>void openClock116(still,token),editReaction:()=>void openReaction117(still,token),editInboxAlert:()=>void openInboxAlert118(still,token),refreshProfile:verified});}}
  }
  function originalTabs98(label,items,active){const nav=node('nav');nav.setAttribute('aria-label',label);nav.className='ct-original-tabs98';for(const [key,title,href] of items){const a=node('a',title);a.href=href;a.className='community-back';if(key===active)a.setAttribute('aria-current','page');nav.append(a);}return nav;}
  function mediaTabs98(tab){return originalTabs98('Media sections',[['photos','Photos','#media'],['videos','Videos','#videos']],tab);}
