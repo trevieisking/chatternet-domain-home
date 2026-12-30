@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-2mF0OQKjOv0Jn0/ZB2rWwhlkjo5jAOUVgEt00n5/2nI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-pYJnCGKdCjaRmIFUfq0fXam/cO5NWRVP3OaLqIEancI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1491,11 +1491,17 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
  }
  let musicCollectionView=null,musicCollectionDialog=null;
  function clearMusicCollections(){const v=musicCollectionView;musicCollectionView=null;if(v){v.disposePlacement?.();v.seq++;v.root.replaceChildren();v.root.remove();}if(musicCollectionDialog){const d=musicCollectionDialog;musicCollectionDialog=null;if(d.open)d.close();d.replaceChildren();d.remove();}}
- function mountMusicCollections(source,initialKind='playlist',autoCreate=false){
+ function validSearchMusicCollection(x,k){
+  const revOK=x=>Number.isSafeInteger(x)&&x>=1&&x<=9007199254740990,txt=(x,min,max)=>typeof x==='string'&&[...x].length>=min&&[...x].length<=max&&x===x.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(x),dateOK=x=>x===null||typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x>='1900-01-01'&&x<='2100-12-31'&&Number.isFinite(+new Date(x+'T00:00:00.000Z'))&&new Date(x+'T00:00:00.000Z').toISOString().slice(0,10)===x;
+  return ['playlist','album'].includes(k)&&x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='artist,audience,description,id,kind,releaseDate,revision,title,trackCount'&&groupIdOK(x.id)&&x.kind===k&&revOK(x.revision)&&txt(x.title,1,96)&&txt(x.description,0,400)&&txt(x.artist,0,96)&&dateOK(x.releaseDate)&&(k==='album'||x.artist===''&&x.releaseDate===null)&&x.trackCount===0&&x.audience==='owner';
+ }
+ function sameSearchMusicCollection(x,y,k){return validSearchMusicCollection(x,k)&&validSearchMusicCollection(y,k)&&['id','kind','audience','revision','title','description','artist','releaseDate','trackCount'].every(f=>x[f]===y[f]);}
+ function mountMusicCollections(source,initialKind='playlist',autoCreate=false,selection=null){
   if(!source.still())return;clearMusicCollections();const root=node('section');root.className='card';root.setAttribute('aria-label','My Music collections');const v={root,source,kind:initialKind,seq:0,after:null,trail:[],rows:[],ready:false,busy:false};musicCollectionView=v;
+  let selected=selection&&validSearchMusicCollection(selection.row,initialKind)&&(selection.after===null||groupIdOK(selection.after))&&Array.isArray(selection.trail)&&selection.trail.length<=2&&selection.trail.every(x=>x===null||groupIdOK(x))?selection:null;
   const still=n=>musicCollectionView===v&&source.still()&&v.seq===n;
   const validKind=k=>['playlist','album'].includes(k),revOK=x=>Number.isSafeInteger(x)&&x>=1&&x<=9007199254740990,txt=(x,min,max)=>typeof x==='string'&&[...x].length>=min&&[...x].length<=max&&x===x.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(x),dateOK=x=>x===null||typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x>='1900-01-01'&&x<='2100-12-31'&&Number.isFinite(+new Date(x+'T00:00:00.000Z'))&&new Date(x+'T00:00:00.000Z').toISOString().slice(0,10)===x;
-  const validRow=(x,k)=>x&&Object.keys(x).sort().join(',')==='artist,audience,description,id,kind,releaseDate,revision,title,trackCount'&&groupIdOK(x.id)&&x.kind===k&&revOK(x.revision)&&txt(x.title,1,96)&&txt(x.description,0,400)&&txt(x.artist,0,96)&&dateOK(x.releaseDate)&&(k==='album'||x.artist===''&&x.releaseDate===null)&&x.trackCount===0&&x.audience==='owner';
+  const validRow=validSearchMusicCollection;
   const label=k=>k==='album'?'album':'playlist',status=node('p'),out=node('div'),tabs=node('div'),actions=node('div');status.setAttribute('role','status');out.setAttribute('aria-live','polite');tabs.className='account-bottom';actions.className='account-bottom';
   const playlists=postButton('Playlists',()=>void load('playlist',null,[])),albums=postButton('Albums',()=>void load('album',null,[])),create=postButton('Create playlist',()=>void edit('create')),refresh=postButton('Refresh collections',()=>void load(v.kind,v.after,v.trail));tabs.append(playlists,albums);actions.append(create,refresh);root.append(node('h3','My Music collections'),node('p','Create private albums and playlists. Saved collections are Only me. Add and arrange saved media links privately. Original uploads and public visibility are separate connections.'),tabs,actions,status,out);memberOutput.append(root);
   async function request(body,n){if(!still(n))throw Error('Access changed');const r=await api(body.action,Object.fromEntries(Object.entries(body).filter(([k])=>k!=='action')),source.token);if(!still(n)||r?.ok!==true)throw Error('Access changed or unavailable');return r.data;}
@@ -1503,10 +1509,11 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
   async function load(k,after,trail,openCreate=false){
    if(!validKind(k)||!source.still()||musicCollectionView!==v||musicCollectionDialog||v.busy)return;
    stopPlacementPlayer();const n=++v.seq;v.kind=k;v.after=after;v.trail=trail;v.rows=[];v.ready=false;out.replaceChildren();setBusy(true);playlists.setAttribute('aria-pressed',String(k==='playlist'));albums.setAttribute('aria-pressed',String(k==='album'));create.textContent='Create '+label(k);status.textContent='Checking your private '+label(k)+'s…';
-   try{const r=await request({action:'music-collections',kind:k,after},n);if(!Array.isArray(r)||r.length>41||!r.every((x,i)=>validRow(x,k)&&(i?x.id>r[i-1].id:after===null||x.id>after)))throw Error();v.rows=r.slice(0,40);v.ready=true;status.textContent=v.rows.length?'Saved '+label(k)+'s · Only me':'No saved '+label(k)+'s yet. Create one when ready.';
-    for(const row of v.rows){const card=node('article');card.className='member-card';card.append(node('h4',row.title),node('p','Only me · '+(row.kind==='album'?'Album':'Playlist')),node('p',row.description));if(row.kind==='album'){if(row.artist)card.append(node('p','Artist: '+row.artist));if(row.releaseDate)card.append(node('p','Release date: '+row.releaseDate));}const controls=node('div');controls.className='account-bottom';controls.append(postButton('Edit '+label(row.kind),()=>void edit('edit',row)),postButton('Delete '+label(row.kind),()=>void edit('remove',row)));card.append(controls);addPlacementControls(card,controls,row);out.append(card);}
+   try{const r=await request({action:'music-collections',kind:k,after},n);if(!Array.isArray(r)||r.length>41||!r.every((x,i)=>validRow(x,k)&&(i?x.id>r[i-1].id:after===null||x.id>after)))throw Error();v.rows=r.slice(0,40);v.ready=true;status.textContent=v.rows.length?'Saved '+label(k)+'s · Only me':'No saved '+label(k)+'s yet. Create one when ready.';let selectedCard=null;
+    for(const row of v.rows){const card=node('article');card.className='member-card';card.append(node('h4',row.title),node('p','Only me · '+(row.kind==='album'?'Album':'Playlist')),node('p',row.description));if(row.kind==='album'){if(row.artist)card.append(node('p','Artist: '+row.artist));if(row.releaseDate)card.append(node('p','Release date: '+row.releaseDate));}const controls=node('div');controls.className='account-bottom';controls.append(postButton('Edit '+label(row.kind),()=>void edit('edit',row)),postButton('Delete '+label(row.kind),()=>void edit('remove',row)));card.append(controls);addPlacementControls(card,controls,row);if(selected&&sameSearchMusicCollection(row,selected.row,k)){card.tabIndex=-1;card.dataset.ctSelectedMusicCollection='true';card.setAttribute('aria-label','Selected saved '+label(k)+': '+row.title);selectedCard=card;}out.append(card);}
+    if(selected){selected=null;if(selectedCard){status.textContent='Selected saved '+label(k)+' found. Use its existing controls.';selectedCard.focus({preventScroll:true});selectedCard.scrollIntoView({block:'center',inline:'nearest'});}else status.textContent='This selected saved collection changed or is unavailable. Use the current list or return to Search.';}
     const paging=node('div');paging.className='account-bottom';if(trail.length)paging.append(postButton('Previous page',()=>void load(k,trail.at(-1),trail.slice(0,-1))));if(r.length===41)paging.append(postButton('Next page',()=>void load(k,r[39].id,[...trail,after])));out.append(paging);
-   }catch{if(still(n)){v.rows=[];out.replaceChildren();status.textContent='Private collections unavailable. Refresh to check access.';}}finally{if(still(n)){setBusy(false);if(openCreate&&v.ready)void edit('create');}}
+   }catch{if(still(n)){v.rows=[];out.replaceChildren();status.textContent=selected?'This selected saved collection changed or is unavailable. Refresh to check access.':'Private collections unavailable. Refresh to check access.';selected=null;}}finally{if(still(n)){setBusy(false);if(openCreate&&v.ready)void edit('create');}}
   }
     // CT82 supplemental saved-link collection order; no media or provider data before explicit load.
   const linkOrderContract=(()=>{const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(x);
@@ -1634,7 +1641,7 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
     catch{if(live()){busy=false;cancel.disabled=save.disabled=false;note.textContent='Save could not be confirmed. Retry the same request or close and check saved collections.';save.textContent='Retry exact request';}}
    };d.addEventListener('cancel',e=>{e.preventDefault();stop();});d.addEventListener('close',()=>{if(musicCollectionDialog===d)closeEditor(d);});d.showModal();(fields.title??confirm).focus({preventScroll:true});
   }
-  void load(initialKind,null,[],autoCreate);
+  void load(initialKind,selected?.after??null,selected?.trail??[],autoCreate&&!selected);
  }
 
  let musicLinkView=null,musicLinkDialog=null;
@@ -1693,7 +1700,7 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
   void load(initialKind,selected?.after??null,selected?.trail??[],autoCreate&&!selected);
  }
 
- function loadPrivateMusic(initialKind='playlist',autoCreate=false,linkKind='audio',autoLink=false,selection=null){if(!active()||document.hidden)return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=viewGeneration,source={token,still:()=>active()&&!document.hidden&&grant===token&&revision===rev&&view===viewGeneration&&currentSection==='music'};const open=postButton('Preview local audio',()=>openLocalAudio(source));open.id='ct-preview-local-audio';memberOutput.append(node('h2','Music'),node('p','Preview your own local audio privately on this device.'),open,postButton('Preview a local video',()=>openLocalVideo(source)),node('p','Local previews do not save a track. Hosted uploads and adding tracks remain unavailable.'));mountMusicCollections(source,initialKind,autoCreate);mountMusicLinks(source,linkKind,autoLink,selection);}
+ function loadPrivateMusic(initialKind='playlist',autoCreate=false,linkKind='audio',autoLink=false,selection=null,collectionSelection=null){if(!active()||document.hidden)return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=viewGeneration,source={token,still:()=>active()&&!document.hidden&&grant===token&&revision===rev&&view===viewGeneration&&currentSection==='music'};const open=postButton('Preview local audio',()=>openLocalAudio(source));open.id='ct-preview-local-audio';memberOutput.append(node('h2','Music'),node('p','Preview your own local audio privately on this device.'),open,postButton('Preview a local video',()=>openLocalVideo(source)),node('p','Local previews do not save a track. Hosted uploads and adding tracks remain unavailable.'));mountMusicCollections(source,initialKind,autoCreate,collectionSelection);mountMusicLinks(source,linkKind,autoLink,selection);}
 
  let photoDialog=null,photoState=null,photoBusy=false,photoSequence=0,privateWriterView=false;
  let privateWriterSelection=null,privateWriterHistory=null,privateHistoryDialog=null,pendingPrivatePost=null,pendingPrivateBlog=null,privatePostShareDialog=null;
@@ -2189,12 +2196,12 @@ async function prepare(file){
  let privateSearchView=null,privateSearchDialog=null;
  function closePrivateSearch(){if(privateSearchDialog){const d=privateSearchDialog;privateSearchDialog=null;if(d.open)d.close();d.remove();}}
  function clearPrivateSearch(){privateSearchView=null;closePrivateSearch();}
- const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links'};
+ const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links',musicCollections:'My music playlists and albums'};
  function searchPage(prompt=false){
   if(!active()){show();return;}
   clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view};privateSearchView=state;
   const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&privateSearchView===state;
-  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls, quizzes, private posts and privately saved Music and video links. Search does not change access or include private messages.'));
+  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls, quizzes, private posts, privately saved Music and video links, playlists and albums. Search does not change access or include private messages.'));
   const edit=postButton('Search connected content',()=>openPrivateSearch());memberOutput.append(edit);const results=node('section');results.id='ct-private-search-results';memberOutput.append(results);
   memberFeedback.textContent='Enter a search term to get started.';
   function openPrivateSearch(){
@@ -2240,6 +2247,16 @@ async function prepare(file){
     for(const p of pages){const fresh=await p.get(p.after);if(fresh.length!==p.d.length||!fresh.every((x,i)=>sameSearchMusicLink(x,p.d[i],p.k)))throw Error();}
     if(!valid())throw Error();
     for(const p of pages)for(const x of p.d.slice(0,40)){const provider=x.provider==='youtube'?'YouTube':'Vimeo';if(match(x.title,x.artist,x.description,provider))add(p.k==='audio'?'My music link':'My video link',x.id,x.title,[provider,x.artist,x.description].filter(Boolean).join(' · '),choose('music',()=>loadPrivateMusic('playlist',false,p.k,false,{row:x,after:p.after,trail:p.trail})));}
+   });
+   await section('musicCollections',async()=>{
+    const pages=[],seen=new Set();
+    for(const k of ['playlist','album']){let after=null,trail=[];
+     const get=async cursor=>{const d=await read('music-collections',{kind:k,after:cursor});if(!Array.isArray(d)||d.length>41||!d.every((x,i)=>validSearchMusicCollection(x,k)&&(i?x.id>d[i-1].id:cursor===null||x.id>cursor)))throw Error();return d;};
+     for(let page=0;page<3;page++){const d=await get(after);for(const x of d.slice(0,40)){if(seen.has(k+':'+x.id))throw Error();seen.add(k+':'+x.id);}pages.push({k,after,trail:[...trail],d,get});if(d.length<41)break;if(page===2&&!limited.includes(searchKinds.musicCollections))limited.push(searchKinds.musicCollections);trail.push(after);after=d[39].id;}
+    }
+    for(const p of pages){const fresh=await p.get(p.after);if(fresh.length!==p.d.length||!fresh.every((x,i)=>sameSearchMusicCollection(x,p.d[i],p.k)))throw Error();}
+    if(!valid())throw Error();
+    for(const p of pages)for(const x of p.d.slice(0,40)){if(match(x.title,x.artist,x.description,x.releaseDate,p.k))add(p.k==='album'?'My music album':'My music playlist',x.id,x.title,[x.artist,x.releaseDate,x.description].filter(Boolean).join(' · '),choose('music',()=>loadPrivateMusic(p.k,false,'audio',false,null,{row:x,after:p.after,trail:p.trail})));}
    });
    if(!valid())return;
    // Recheck the opaque grant before showing or opening results; each destination has its own current-access read.
