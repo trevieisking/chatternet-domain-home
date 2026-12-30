@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-pYJnCGKdCjaRmIFUfq0fXam/cO5NWRVP3OaLqIEancI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-85xT9OrJYAbc6r0HIhdVh2LgA/Cb75gVKUfa5T2ipos='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1228,6 +1228,11 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
  if(d.weightStatus==='current'){if(!exact(d.weights,['packed','options'])||!weight(d.weights.packed)||!Array.isArray(d.weights.options)||d.weights.options.length!==(d.details?.options??[]).length||!d.weights.options.every((o,i)=>exact(o,['label','weight'])&&o.label===d.details.options[i].label&&weight(o.weight)))return false;}else if(d.weights!==null)return false;
  return true;
 }
+ function validSearchMarketRow(x){return validListingDraft(x)&&Object.keys(x).length===7&&['id','revision','archived','title','description','pricePence','method'].every(k=>Object.hasOwn(x,k))&&!/[\u0000-\u001f\u007f]/.test(x.title)&&!x.description.includes('\u0000');}
+ function validSearchMarketScope(x){return x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===3&&['sellerRevision','sellerArchived','items'].every(k=>Object.hasOwn(x,k))&&(x.sellerRevision===null||groupIdOK(x.sellerRevision))&&typeof x.sellerArchived==='boolean'&&Array.isArray(x.items)&&x.items.length<=20&&(x.sellerRevision!==null||!x.sellerArchived&&!x.items.length)&&x.items.every(validSearchMarketRow)&&new Set(x.items.map(i=>i.id)).size===x.items.length;}
+ function sameSearchMarketRow(a,b){return validSearchMarketRow(a)&&validSearchMarketRow(b)&&['id','revision','archived','title','description','pricePence','method'].every(k=>a[k]===b[k]);}
+ function sameSearchMarketScope(a,b){return validSearchMarketScope(a)&&validSearchMarketScope(b)&&a.sellerRevision===b.sellerRevision&&a.sellerArchived===b.sellerArchived&&a.items.length===b.items.length&&a.items.every((x,i)=>sameSearchMarketRow(x,b.items[i]));}
+ function validSearchMarketSelection(x){return x&&groupIdOK(x.sellerRevision)&&typeof x.sellerArchived==='boolean'&&validSearchMarketRow(x.row);}
  function addMarketReview(card,item,seller,token,still){
   const panel=node('section'),open=postButton('Review listing',()=>void check(null));panel.setAttribute('aria-label','Private listing review');card.append(open,panel);let seq=0;
   const flags={activeDraft:'Active draft',sellerPolicies:'Seller policies and contact',businessDetails:'Business and dispute details',listingDetails:'Description, category and delivery',plannedPrice:'Planned price',packedWeight:'Packed weight or collection'};
@@ -1304,9 +1309,10 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
    }catch{if(current())panel.replaceChildren(node('p','This review could not be verified or the draft changed. Open a fresh review.'));}finally{if(current())open.disabled=false;}
   }
  }
- async function appendMarketListings(seller,token,still,section){
+ async function appendMarketListings(seller,token,still,section,selection=null){
   section.append(node('h3','My listing drafts'),node('p','Plan your listings privately. Saving a draft does not make it available to buyers, start an auction or take payment.'));
   try{const r=await api('market-listing-read',{},token);if(!still())return;const v=r?.data;if(r?.ok!==true||!v||v.sellerRevision!==(seller?.revision??null)||v.sellerArchived!==(seller?.archived??false)||!Array.isArray(v.items)||v.items.length>20||!v.items.every(validListingDraft))throw Error();
+   if(selection!==null&&(!validSearchMarketSelection(selection)||!validSearchMarketScope(v)||v.sellerRevision!==selection.sellerRevision||v.sellerArchived!==selection.sellerArchived||!v.items.some(x=>sameSearchMarketRow(x,selection.row)))){section.append(node('p','That saved listing changed or is no longer available. Open Market to check current drafts.'),postButton('Open current Market',()=>void loadMarketSeller()));return;}
    const canEdit=!!seller&&!seller.archived,price=p=>p===null?'Not entered':new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100);
    const open=(op,item=null)=>{if(!still()||!canEdit||marketSellerDialog)return;const fields=op==='save',d=node('dialog'),form=node('form');d.className='account-overlay';d.setAttribute('aria-label',fields?(item?'Edit listing draft':'Create listing draft'):op==='archive'?'Archive listing draft':'Restore listing draft');form.className='account-shell';form.append(node('h2',d.getAttribute('aria-label')));marketSellerDialog=d;d.append(form);document.body.append(d);
     let title=null,desc=null,cost=null,method=null;const add=(label,tag,id,value)=>{const l=node('label',label),i=node(tag);i.id=id;l.htmlFor=id;i.value=value??'';form.append(l,i);return i;};
@@ -1350,14 +1356,16 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
     }
    }
    render(v.items);
+   if(selection!==null&&still()){const selectedIndex=v.items.findIndex(x=>sameSearchMarketRow(x,selection.row)),selected=[...cards][selectedIndex];if(selected){selected.tabIndex=-1;selected.setAttribute('aria-label','Selected private listing draft');selected.scrollIntoView({block:'nearest'});selected.focus({preventScroll:true});}}
   }catch{if(still())section.append(node('p','Private listings could not be checked. Refresh Market before editing.'));}
  }
 
- async function loadMarketSeller(){
+ async function loadMarketSeller(selection=null){
   if(!active())return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={};marketSellerView=state;
   const still=()=>active()&&!document.hidden&&grant===token&&revision===rev&&viewGeneration===view&&marketSellerView===state;
   memberFeedback.textContent='Checking your private seller setup…';
   try{const r=await api('market-seller-read',{},token);if(!still())return;if(r?.ok!==true||!r.data||!validSellerDraft(r.data.draft))throw Error();const b=r.data.draft;
+   if(selection!==null&&(!validSearchMarketSelection(selection)||b?.revision!==selection.sellerRevision||b.archived!==selection.sellerArchived)){memberFeedback.textContent='That saved listing changed or is no longer available.';memberOutput.append(postButton('Open current Market',()=>void loadMarketSeller()));return;}
    memberFeedback.textContent='Your seller setup is private. Nothing is listed or published.';
    memberOutput.append(node('h2','Chatter Market'),node('p','Prepare your seller details and policies before opening a shop. This does not establish seller eligibility, publish a listing, start a subscription or process a payment.'));
    const card=node('section');card.className='card';card.append(node('h3','My seller setup'),node('p',b?(b.archived?'Archived private draft':'Private draft saved'):'No seller setup saved.'));
@@ -1382,7 +1390,7 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
     };
    };
    if(!b||!b.archived)card.append(postButton(b?'Edit seller setup':'Create seller setup',()=>open('save')));if(b)card.append(postButton(b.archived?'Restore seller setup':'Archive seller setup',()=>open(b.archived?'restore':'archive')));
-   memberOutput.append(card);const businessSection=node('section');businessSection.className='card';memberOutput.append(businessSection);void appendMarketBusiness(b,token,still,businessSection);const listingSection=node('section');listingSection.className='card';memberOutput.append(listingSection);void appendMarketListings(b,token,still,listingSection);const locked=node('section');locked.className='card';locked.append(node('h3','Shop release'),node('p','Seller and age eligibility, shop approval, listing review, listing variants, seller-owned checkout and store publication must be connected and verified first. No public shop, orders or payments are enabled.'));memberOutput.append(locked);
+   memberOutput.append(card);const businessSection=node('section');businessSection.className='card';memberOutput.append(businessSection);void appendMarketBusiness(b,token,still,businessSection);const listingSection=node('section');listingSection.className='card';memberOutput.append(listingSection);void appendMarketListings(b,token,still,listingSection,selection);const locked=node('section');locked.className='card';locked.append(node('h3','Shop release'),node('p','Seller and age eligibility, shop approval, listing review, listing variants, seller-owned checkout and store publication must be connected and verified first. No public shop, orders or payments are enabled.'));memberOutput.append(locked);
   }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Your private seller setup is unavailable. No access or saved details were changed.';}}
  }
 
@@ -2196,7 +2204,7 @@ async function prepare(file){
  let privateSearchView=null,privateSearchDialog=null;
  function closePrivateSearch(){if(privateSearchDialog){const d=privateSearchDialog;privateSearchDialog=null;if(d.open)d.close();d.remove();}}
  function clearPrivateSearch(){privateSearchView=null;closePrivateSearch();}
- const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links',musicCollections:'My music playlists and albums'};
+ const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links',musicCollections:'My music playlists and albums',marketListings:'My Market listing drafts'};
  function searchPage(prompt=false){
   if(!active()){show();return;}
   clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view};privateSearchView=state;
@@ -2257,6 +2265,11 @@ async function prepare(file){
     for(const p of pages){const fresh=await p.get(p.after);if(fresh.length!==p.d.length||!fresh.every((x,i)=>sameSearchMusicCollection(x,p.d[i],p.k)))throw Error();}
     if(!valid())throw Error();
     for(const p of pages)for(const x of p.d.slice(0,40)){if(match(x.title,x.artist,x.description,x.releaseDate,p.k))add(p.k==='album'?'My music album':'My music playlist',x.id,x.title,[x.artist,x.releaseDate,x.description].filter(Boolean).join(' · '),choose('music',()=>loadPrivateMusic(p.k,false,'audio',false,null,{row:x,after:p.after,trail:p.trail})));}
+   });
+   await section('marketListings',async()=>{
+    const first=await read('market-listing-read',{}),fresh=await read('market-listing-read',{});
+    if(!sameSearchMarketScope(first,fresh)||!valid())throw Error();
+    for(const x of fresh.items)if(match(x.title,x.description,marketListingMethods[x.method]))add('My private listing draft',x.id,x.title,[x.archived?'Archived private draft':'Private draft',x.description].filter(Boolean).join(' · '),choose('market',()=>loadMarketSeller({sellerRevision:fresh.sellerRevision,sellerArchived:fresh.sellerArchived,row:x})));
    });
    if(!valid())return;
    // Recheck the opaque grant before showing or opening results; each destination has its own current-access read.
