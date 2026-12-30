@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-8GbHjHyC5YL2cK7g1qwA3DoHS9PpDtkx+1FajPwYp78='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-LlRnwozL3xxmGTCXCq0wDCBOX9YH++U8wi0uWsSgnm0='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3250,6 +3250,56 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
    });foot.append(preview,save);
   });
  }
+ const collectionText119=(x,min,max,multi=false)=>typeof x==='string'&&[...x].length>=min&&[...x].length<=max&&x===x.trim()&&!(multi?/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/:/[\u0000-\u001f\u007f-\u009f]/).test(x);
+ const collectionsValid119=a=>Array.isArray(a)&&a.length<=8&&a.every(x=>gdExact112(x,['id','title','description','items'])&&gdUuid112(x.id)&&collectionText119(x.title,1,80)&&collectionText119(x.description,0,300,true)&&Array.isArray(x.items)&&x.items.length<=24&&x.items.every(gdUuid112)&&new Set(x.items).size===x.items.length)&&new Set(a.map(x=>x.id)).size===a.length;
+ const collectionsSame119=(a,b)=>collectionsValid119(a)&&collectionsValid119(b)&&a.length===b.length&&a.every((x,i)=>x.id===b[i].id&&x.title===b[i].title&&x.description===b[i].description&&x.items.length===b[i].items.length&&x.items.every((v,j)=>v===b[i].items[j]));
+ const collectionGalleryValid119=a=>Array.isArray(a)&&a.length<=24&&new Set(a.map(x=>x?.id)).size===a.length&&a.every(x=>gdExact112(x,['id','caption','alt','revision'])&&gdUuid112(x.id)&&typeof x.revision==='string'&&/^[0-9a-f]{32}$/.test(x.revision)&&typeof x.caption==='string'&&[...x.caption].length<=500&&typeof x.alt==='string'&&[...x.alt].length<=240);
+ const collectionSnapshot119=a=>a.map(x=>({id:x.id,revision:x.revision}));
+ const collectionSnapshotSame119=(a,b)=>a.length===b.length&&a.every((x,i)=>x.id===b[i].id&&x.revision===b[i].revision);
+ const collectionResult119=(r,id)=>r?.ok===true&&gdExact112(r.data,['ownerId','revision','collections','gallery'])&&r.data.ownerId===id&&collectionsValid119(r.data.collections)&&collectionGalleryValid119(r.data.gallery)&&(r.data.revision===null?r.data.collections.length===0:gdUuid112(r.data.revision));
+ function loadProfileCollections119(host,still,token,id,setOpen){
+  const box=node('section');box.className='profile-gallery';box.setAttribute('aria-label','My profile collections');const status=node('p','Checking your private collections…');status.setAttribute('role','status');const list=node('div'),selected=node('section');selected.setAttribute('aria-label','Opened private collection');
+  const current=()=>still()&&!document.hidden&&token===grant&&profileView?.own&&profileView.id===id&&box.isConnected;let saved=null,seq=0;
+  const create=postButton('Create photo collection',()=>void edit(null)),reload=postButton('Refresh collections',()=>void refresh());create.disabled=true;
+  box.append(node('h4','Collections'),node('p','Organise photos from your original private gallery. Collections contain references only; photos are not copied, deleted or shared. Video collections are not connected yet.'),create,reload,status,list,selected);host.append(box);selected.hidden=true;
+  async function get(){const r=await api('private-profile-collections-read',{},token);if(!current()||!collectionResult119(r,id))throw Error();return r.data;}
+  function render(){if(!current())return;list.replaceChildren();create.disabled=!saved||saved.collections.length>=8;if(!saved)return;status.textContent=saved.collections.length?'Only you can see these private collections.':'No private collections saved yet.';for(const c of saved.collections){const row=node('article');row.className='member-card';const available=c.items.filter(x=>saved.gallery.some(y=>y.id===x)).length;row.append(node('h3',c.title),node('p',c.description||'No description'),node('small',available+' available photo'+(available===1?'':'s')+(c.items.length>available?' · '+(c.items.length-available)+' unavailable':'')),postButton('Open collection',()=>void open(c.id)),postButton('Edit collection',()=>void edit(c.id)),postButton('Remove collection',()=>void edit(c.id,true)));list.append(row);}}
+  function closeCollection(){seq++;closePhotoViewer100();for(const img of selected.querySelectorAll('img[src^="blob:"]')){legacyURLs.delete(img.src);URL.revokeObjectURL(img.src);}selected.replaceChildren();selected.hidden=true;list.hidden=false;create.hidden=reload.hidden=false;setOpen(false);}
+  async function refresh(){if(!current())return;closeCollection();const n=++seq;saved=null;render();status.textContent='Checking your private collections…';try{const r=await get();if(!current()||n!==seq)return;saved=r;render();}catch{if(current()&&n===seq)status.textContent='Your private collections could not be checked. Refresh collections to try again.';}}
+  async function open(cid){if(!current())return;const n=++seq;try{const r=await get();if(!current()||n!==seq)return;saved=r;render();const c=r.collections.find(x=>x.id===cid);if(!c)throw Error();
+   closePhotoViewer100();list.hidden=true;create.hidden=reload.hidden=true;selected.hidden=false;setOpen(true);
+   const available=c.items.map(x=>r.gallery.find(y=>y.id===x)).filter(Boolean);selected.replaceChildren(node('h3',c.title),node('p',c.description||'No description'),postButton('Back to profile collections',closeCollection));
+   if(c.items.length>available.length)selected.append(node('p',(c.items.length-available)+' photo reference(s) are currently unavailable. Edit this collection to remove them.'));
+   if(!available.length)selected.append(node('p','No currently available photos in this collection.'));
+   else void loadOwnGallery(token,()=>current()&&n===seq&&!selected.hidden,selected,true,null,available);
+  }catch{if(current()&&n===seq){closeCollection();status.textContent='Collection unavailable. Refresh to check the current gallery.';}}}
+  async function edit(cid,remove=false){if(!current()||parityDialog)return;const n=++seq;let r;try{r=await get();if(!current()||n!==seq||parityDialog)return;}catch{if(current()&&n===seq)status.textContent='Could not verify your current collection. Refresh to retry.';return;}
+   saved=r;render();const c=cid?r.collections.find(x=>x.id===cid):null;if(cid&&!c||!cid&&r.collections.length>=8)return;
+   parityOverlay(remove?'Remove photo collection':c?'Edit photo collection':'Create photo collection',current,({body,foot,live,close})=>{
+    let t=null,desc=null,confirmation=null,busy=false,pending=null,choices=[];
+    body.append(node('p',remove?'This removes the collection only. The original photos stay in your gallery.':'Choose your name and photos from the currently verified original private gallery. Nothing is published.'));
+    if(remove){body.append(node('strong',c.title));confirmation=parityField(body,'Remove this collection','checkbox');}
+    else{t=parityField(body,'Collection name','text',null,c?.title??'');t.maxLength=80;desc=parityField(body,'Collection description','textarea',null,c?.description??'');desc.maxLength=300;const fields=node('section');fields.append(node('h3','Choose photos'));body.append(fields);
+     for(const g of r.gallery){const checkbox=parityField(fields,'Photo: '+(g.caption||g.alt||'Gallery image'),'checkbox');checkbox.checked=c?.items.includes(g.id)??false;choices.push({id:g.id,checkbox});}
+     const unavailable=(c?.items??[]).filter(x=>!r.gallery.some(g=>g.id===x));for(const [i,missing] of unavailable.entries()){const x=parityField(fields,'Keep unavailable photo '+(i+1),'checkbox');x.checked=true;choices.push({id:missing,checkbox:x});}
+     if(!choices.length)fields.append(node('p','No original gallery photos available. You can still save an empty collection.'));
+    }
+    const note=node('p');note.setAttribute('role','status');foot.append(note);
+    const save=postButton(remove?'Confirm collection removal':'Save photo collection',async()=>{if(!live()||busy||remove&&!confirmation.checked&&!pending)return;
+     if(!pending){let data;if(remove)data=r.collections.filter(x=>x.id!==cid);else{const v={id:cid??crypto.randomUUID(),title:t.value.trim(),description:desc.value.trim(),items:choices.filter(x=>x.checkbox.checked).map(x=>x.id)};if(!collectionsValid119([v])){note.textContent='Enter a collection name and check its details.';return;}data=cid?r.collections.map(x=>x.id===cid?v:x):[...r.collections,v];}
+      pending={expectedRevision:r.revision,requestId:crypto.randomUUID(),collections:data,gallery:collectionSnapshot119(r.gallery)};
+     }
+     busy=true;save.disabled=true;for(const e of [t,desc,confirmation,...choices.map(x=>x.checkbox)])if(e)e.disabled=true;note.textContent='Saving your private collection…';
+     try{const x=await api('private-profile-collections-save',pending,token);if(!live())return;if(!collectionResult119(x,id)||x.data.revision===r.revision||!collectionsSame119(x.data.collections,pending.collections)||!collectionSnapshotSame119(collectionSnapshot119(x.data.gallery),pending.gallery))throw Error();close();if(current())await refresh();}
+     catch{if(live()){note.textContent='Could not confirm the change. Retry this exact request or close and refresh your collections and gallery.';save.disabled=false;save.textContent='Retry same change';}}
+     finally{busy=false;}
+    });
+    if(remove){save.disabled=true;confirmation.onchange=()=>save.disabled=!confirmation.checked||busy;}foot.append(save);
+   });
+  }
+  void refresh();
+ }
+
  function profileLayout97(data,own,token,rev,view,still,requestedTab='about'){
   const first=profileTabs97.some(([k])=>k===requestedTab)?requestedTab:'about';
   profileView={kind:own?'my-profile':'profile',id:data.id,own,tab:first};
@@ -3281,7 +3331,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
    const current=()=>still()&&n===now&&profileView?.id===data.id&&profileView.tab===kind&&panel.isConnected;
    if(kind==='about'){panel.append(node('h3','About'));const about=node('p',data.about||'No About details entered.');panel.append(about);const chars=[...data.about];if(chars.length>180){let expanded=false;const b=postButton('Read more',()=>{if(!current())return;expanded=!expanded;about.textContent=expanded?data.about:chars.slice(0,180).join('')+'…';b.textContent=expanded?'Show less':'Read more';b.setAttribute('aria-expanded',String(expanded));});b.setAttribute('aria-expanded','false');about.textContent=chars.slice(0,180).join('')+'…';panel.append(b);}if(own){showWebsiteLinks115(panel,current,token,data.id,()=>select('about'));panel.append(node('h3','More about me'));showProfileQuestions(panel,current,data);}}
    else if(kind==='posts'){panel.append(node('h3','Profile posts'));if(own){panel.append(postButton('Manage my posts',()=>loadWriter('personal',null,true)),ctHomeLink('Open Feed','feed'));void personalPosts(current);}else panel.append(node('p','Other members’ profile-post projection is not connected yet.'));}
-   else if(kind==='media'){panel.append(node('h3','Profile media'));if(own){panel.append(ctHomeLink('Add photos','media'),ctHomeLink('Add videos','media'));const collections=node('section');collections.className='profile-gallery';collections.append(node('h4','Collections'),node('p','Profile collections are not connected yet.'));panel.append(collections);const gallery=node('section');gallery.className='profile-gallery';gallery.append(node('h4','Photos'));panel.append(gallery);void loadOwnGallery(token,current,gallery,true);const videos=node('section');videos.className='profile-gallery';videos.append(node('h4','Videos'),node('p','Saved original profile videos are not connected yet.'),ctHomeLink('Open Media','media'));panel.append(videos);}else panel.append(node('p','Other members’ profile media is not connected. No private gallery is shown.'));}
+   else if(kind==='media'){panel.append(node('h3','Profile media'));if(own){panel.append(ctHomeLink('Add photos','media'),ctHomeLink('Add videos','media'));const gallery=node('section');gallery.className='profile-gallery';gallery.append(node('h4','Photos'));const videos=node('section');videos.className='profile-gallery';videos.append(node('h4','Videos'),node('p','Saved original profile videos are not connected yet.'),ctHomeLink('Open Media','media'));loadProfileCollections119(panel,current,token,data.id,open=>{for(const el of [gallery,videos]){el.hidden=open;el.style.display=open?'none':'';}});panel.append(gallery,videos);void loadOwnGallery(token,current,gallery,true);}else panel.append(node('p','Other members’ profile media is not connected. No private gallery is shown.'));}
    else panel.append(node('h3','Profile friends'),node('p','The profile Friends tab connection is pending. No friend records are displayed here.'),ctHomeLink('Open Friends','friends'));
   }
   select(first);
@@ -3372,17 +3422,18 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
 
  let privateMediaView=null;
  function clearPrivateMedia(){privateMediaView=null;}
- async function loadOwnGallery(token,still,host=memberOutput,grid=false,photoSearch=null){
+ async function loadOwnGallery(token,still,host=memberOutput,grid=false,photoSearch=null,collectionRows=null){
   if(!still())return;
-  const shelf=node('section');shelf.className='member-card';shelf.setAttribute('aria-label','Original private gallery');const note=node('p','Checking your existing gallery…');note.setAttribute('role','status');
-  shelf.append(node('h3','My original gallery'),node('p','Photos from your existing Stream Bandit gallery. Only you can open them here; their original records are unchanged.'),note);host.append(shelf);
+  const shelf=node('section');shelf.className='member-card';shelf.setAttribute('aria-label',collectionRows?'Collection gallery':'Original private gallery');const note=node('p','Checking your existing gallery…');note.setAttribute('role','status');
+  shelf.append(node('h3',collectionRows?'Collection photos':'My original gallery'),node('p',collectionRows?'These photos remain in your existing private gallery.':'Photos from your existing Stream Bandit gallery. Only you can open them here; their original records are unchanged.'),note);host.append(shelf);
   const rowOK=x=>x&&Object.keys(x).sort().join(',')==='alt,caption,id,revision'&&groupIdOK(x.id)&&typeof x.revision==='string'&&/^[0-9a-f]{32}$/.test(x.revision)&&typeof x.alt==='string'&&[...x.alt].length<=240&&typeof x.caption==='string'&&[...x.caption].length<=500;
   const alive=()=>still()&&shelf.isConnected;
   const list=async()=>{const r=await api('own-gallery-list',{},token);if(!alive()||r?.ok!==true||!Array.isArray(r.data)||r.data.length>24||new Set(r.data.map(x=>x?.id)).size!==r.data.length||!r.data.every(rowOK))throw Error();return r.data;};
   const current=async()=>{const r=await api('status',{},token);if(!alive()||r?.ok!==true||r.expires_at*1000!==expires)throw Error();};
   try{
-   const rows=await list();await current();if(!alive())return;
-   note.textContent=rows.length?'Your existing gallery photos.':'No original gallery photos found.';
+   const all=await list();await current();if(!alive())return;
+   const rows=collectionRows?collectionRows.filter(x=>all.some(y=>JSON.stringify(x)===JSON.stringify(y))):all;
+   note.textContent=collectionRows&&rows.length!==collectionRows.length?'Some selected photos changed or are unavailable. Reopen the collection to check again.':rows.length?'Your existing gallery photos.':'No original gallery photos found.';
    let auto=[];const items=grid?node('div'):shelf;if(grid){items.className='profile-gallery-grid';shelf.append(items);}
    for(const row of rows){
     const card=node('article');card.className='member-card';const holder=node('div');holder.className='legacy-image';const state=node('p');state.setAttribute('role','status');let pending=false,url=null,seq=0;
@@ -3405,7 +3456,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
     if(photoSearch)card.dataset.ctPhotoSearch98=row.caption+' '+row.alt;card.append(holder,node('p',row.caption||row.alt||'Gallery image'),button,open,state);items.append(card);if(auto.length<3)auto.push(show);
    }
    if(photoSearch)photoSearch();for(const show of auto){if(!alive())return;await show();}
-  }catch{if(alive()){shelf.replaceChildren(node('h3','My original gallery'),node('p','Your original gallery could not be checked. Refresh to try again.'));}}
+  }catch{if(alive()){shelf.replaceChildren(node('h3',collectionRows?'Collection photos':'My original gallery'),node('p','Your original gallery could not be checked. Refresh to try again.'));}}
  }
  async function loadPrivateMedia(tab=location.hash==='#videos'?'videos':'photos',mine=location.hash==='#media-mine'){
   if(!active()||document.hidden)return;
