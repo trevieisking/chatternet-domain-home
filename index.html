@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/KUzgzzn1vUK1ftYwC1bf0YcJf+SvC7hdKF0aNaoleM='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Xd1KIY5wGNy4NTewizaZtXAbPMXcnKDKmXv5vO0r90U='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -4707,6 +4707,13 @@ function spokenGBP(text){
  pollFormat.onchange=pollOptionsControl;
  function pollNav(groupId,kind='polls',pollId=null,page=0){if(!active())return null;clearRoster();joinDraft=null;if(joinDialog.open)joinDialog.close();groupOwnerDraft=null;if(ownerDialog.open)ownerDialog.close();leaveDraft=null;if(leaveDialog.open)leaveDialog.close();closeWriterEditor();chatView=null;pollView={groupId,kind,pollId,page};const token=grant,rev=revision,view=++viewGeneration;memberOutput.replaceChildren();memberFeedback.textContent='Checking group polls…';return {token,rev,view,still:()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration};}
  const pollButton=(label,fn)=>{const b=node('button',label);b.type='button';b.className='demo-link account-link account-secondary';b.onclick=fn;return b;};
+ // Filters only already-authorized group rows. No change to membership, answers, visibility or stored poll/quiz.
+ function groupActivityFilter139(kind,still){
+  const plural=kind==='quiz'?'quizzes':'polls';const box=node('section');box.className='member-card';box.setAttribute('aria-label','Filter group '+plural);const label=node('label','Search group '+plural),input=node('input');input.type='search';input.maxLength=80;input.placeholder=kind==='poll'?'Find a question':'Find a quiz title';label.append(input);const sl=node('label','Status'),select=node('select');for(const [value,title] of [['all','All'],['active','Active'],['inactive',kind==='poll'?'Closed':'Archived']]){const o=node('option',title);o.value=value;select.append(o);}sl.append(select);
+  const summary=node('p');summary.setAttribute('role','status');const clear=postButton('Clear '+kind+' filters',()=>{if(!still())return;input.value='';select.value='all';paint();input.focus();});box.append(label,sl,clear,summary);memberOutput.append(box);
+  const rows=[];function paint(){if(!still()||!box.isConnected)return;const term=input.value.trim().toLocaleLowerCase();let count=0;for(const x of rows){const show=(!term||x.text.toLocaleLowerCase().includes(term))&&(select.value==='all'||(select.value==='active'?!x.inactive:x.inactive));x.card.hidden=!show;x.card.style.display=show?'':'none';if(show)count++;}summary.textContent=count+' of '+rows.length+' group '+(rows.length===1?kind:plural)+' shown.'+(rows.length&&!count?' No matches.':'');}
+  input.oninput=select.onchange=paint;return {add(card,text,inactive){if(typeof text!=='string'||typeof inactive!=='boolean')return;rows.push({card,text,inactive});},paint};
+ }
  async function loadGroupPolls(groupId,enable=false,autoCreate=false){
   const ctx=pollNav(groupId);if(!ctx)return;const {token,rev,view,still}=ctx;
   try{const r=await api(enable?'group-polls-check':'group-polls-read',{groupId},token);if(!still())return;if(r?.ok!==true||r.data?.id!==groupId||!Array.isArray(r.data.polls))throw Error('Unavailable');const d=r.data;
@@ -4716,15 +4723,15 @@ function spokenGBP(text){
    memberOutput.append(node('h2','Group polls'),pollButton('Back to group',()=>loadMember('group',groupId)));
    if(d.owner)memberOutput.append(pollButton(d.enabled?'Hide polls':'Enable polls',()=>edit(d.enabled?'disable':'enable')));
    if(!d.enabled){memberOutput.append(node('p','Group polls are not enabled.'));memberFeedback.textContent='';return;}
-   if(d.owner)memberOutput.append(pollButton('Create poll',()=>edit('create')));
+   if(d.owner)memberOutput.append(pollButton('Create poll',()=>edit('create')));const groupFilter=groupActivityFilter139('poll',still);
    for(const p of d.polls){const card=node('article');card.className='member-card';card.append(node('h3',p.prompt),node('p',p.closed?'Closed':p.format==='typed'?'Typed answer':p.format==='multiple'?'Multiple choices':'Single choice'));
     if(p.participants===null)card.append(node('p','Results are hidden until this poll closes.'));else card.append(node('p',p.participants+' participants'));
     if(p.options.length){const list=node('ul');p.options.forEach((o,i)=>list.append(node('li',o+(Array.isArray(p.counts)?' · '+p.counts[i]+' votes':''))));card.append(list);}
     if(p.response!==null)card.append(node('p','Your saved answer: '+(Array.isArray(p.response)?p.response.map(i=>p.options[i]).join(', '):p.response)));
     if(!p.closed){card.append(pollButton(p.response===null?'Answer poll':'Change vote',()=>edit('vote',p)));if(p.response!==null)card.append(pollButton('Withdraw vote',()=>edit('withdraw',p)));}
     if(d.owner){if(p.editable)card.append(pollButton('Edit poll',()=>edit('edit',p)));if(p.closed)card.append(pollButton('Delete closed poll',()=>edit('delete',p)));else card.append(pollButton('Close poll',()=>edit('close',p)));if(p.textRepliesAvailable)card.append(pollButton('Read typed replies',()=>loadPollReplies(groupId,p.id,0,true)));}
-    memberOutput.append(card);
-   }
+    memberOutput.append(card);groupFilter.add(card,p.prompt,p.closed===true);
+   }groupFilter.paint();
    if(!d.polls.length)memberOutput.append(node('p','No group polls yet.'));memberFeedback.textContent='';if(autoCreate&&d.owner)edit('create');
   }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Group polls unavailable. Check your current group access.';}}
  }
@@ -4770,12 +4777,12 @@ function spokenGBP(text){
    memberOutput.append(node('h2','Group quizzes'),quizButton('Back to group',()=>loadMember('group',groupId)));
    if(d.owner)memberOutput.append(quizButton(d.enabled?'Hide quizzes':'Enable quizzes',()=>openQuiz(d.enabled?'disable':'enable')));
    if(!d.enabled){memberOutput.append(node('p','Group quizzes are not enabled.'));memberFeedback.textContent='';return;}
-   if(d.owner)memberOutput.append(quizButton('Create quiz',()=>openQuiz('create')));
+   if(d.owner)memberOutput.append(quizButton('Create quiz',()=>openQuiz('create')));const groupFilter=groupActivityFilter139('quiz',still);
    for(const q of d.quizzes){const card=node('article');card.className='member-card';card.append(node('h3',q.title),node('p',q.questions.length+' question'+(q.questions.length===1?'':'s')+(q.archived?' · Archived':'')));
     if(q.result){card.append(node('p',q.result.filter(Boolean).length+' / '+q.result.length+' correct'));q.questions.forEach((x,i)=>card.append(node('p',x.prompt+' — '+(q.result[i]?'Correct':'Incorrect')+(q.explanations[i]?' · '+q.explanations[i]:''))));}
     if(!q.archived&&!q.result)card.append(quizButton('Answer quiz',()=>openQuiz('attempt',q)));
     if(d.owner){if(q.editable)card.append(quizButton('Edit quiz',()=>openQuiz('edit',q)));if(q.archived)card.append(quizButton('Restore quiz',()=>openQuiz('restore',q)),quizButton('Delete quiz',()=>openQuiz('delete',q)));else card.append(quizButton('Archive quiz',()=>openQuiz('archive',q)));}
-    memberOutput.append(card);}
+    memberOutput.append(card);groupFilter.add(card,q.title,q.archived===true);}groupFilter.paint();
    if(!d.quizzes.length)memberOutput.append(node('p','No quizzes yet.'));memberFeedback.textContent='';if(autoCreate&&d.owner)void openQuiz('create');
   }catch{if(still()){memberOutput.replaceChildren();memberFeedback.textContent='Group quizzes unavailable. Check your current group access.';}}
  }
