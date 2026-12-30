@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-3igvNUPzkF+j/KrM9deTUguULYAitQ92lJ2yX1yysQs='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xYHVkLDPIyNNzCiUpMfT4u057pb7s2MszfdO/8vOsr8='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -5021,6 +5021,30 @@ function spokenGBP(text){
    }memberOutput.append(filters);
   }
  }
+ const starsValid148=r=>r?.ok===true&&gdExact112(r.data,['ownerId','revision','items'])&&gdUuid112(r.data.ownerId)&&(r.data.revision===null?r.data.items?.length===0:gdUuid112(r.data.revision))&&Array.isArray(r.data.items)&&r.data.items.length<=20&&r.data.items.every(x=>gdExact112(x,['threadId','messageId','subject','preview','createdAt'])&&gdUuid112(x.threadId)&&gdUuid112(x.messageId)&&typeof x.subject==='string'&&x.subject.length<=500&&typeof x.preview==='string'&&x.preview.length<=400&&Number.isFinite(Date.parse(x.createdAt)))&&new Set(r.data.items.map(x=>x.threadId+'/'+x.messageId)).size===r.data.items.length;
+ async function readStars148(token,still){const r=await api('private-stars-read',{},token);if(!still()||!starsValid148(r))throw Error();return r.data;}
+ async function saveStars148(token,still,saved,operation,threadId,messageId,requestId){
+  const r=await api('private-stars-save',{expectedRevision:saved.revision,requestId,threadId,messageId,operation},token);if(!still()||!starsValid148(r)||r.data.ownerId!==saved.ownerId||r.data.revision===saved.revision)throw Error();const has=r.data.items.some(x=>x.threadId===threadId&&x.messageId===messageId);if(operation==='clear'?r.data.items.length!==0:operation==='star'?!has:has)throw Error();return r.data;
+ }
+ async function loadStarred148(still,token){
+  const status=node('p','Checking your private starred messages…');status.setAttribute('role','status');memberOutput.append(status);
+  try{let saved=await readStars148(token,still);if(!still())return;const panel=node('section');panel.className='member-card';panel.setAttribute('aria-label','Starred messages');memberOutput.append(panel);let busy=false;
+   const paint=()=>{if(!still())return;panel.replaceChildren(node('h3','Starred messages'),node('p','Only currently available messages you have starred. No one else sees your stars.'));status.textContent=saved.items.length+' available starred message'+(saved.items.length===1?'':'s')+'.';
+    for(const x of saved.items){const c=node('article');c.className='member-card';c.append(node('h4',x.subject),node('p',x.preview),clockNode116('small',x.createdAt));
+     const open=postButton('Open starred message',async()=>{if(!still()||busy)return;open.disabled=true;try{const fresh=await readStars148(token,still);if(!still())return;if(fresh.revision!==saved.revision||!fresh.items.some(y=>JSON.stringify(y)===JSON.stringify(x)))throw Error();void loadChat('thread',x.threadId,null,false,'',x.messageId,{kind:'starred'});}catch{if(still()){panel.replaceChildren();status.textContent='This message changed or is unavailable. Reopen Starred.';}}});
+     const remove=postButton('Remove star',async()=>{if(!still()||busy)return;busy=true;remove.disabled=true;try{saved=await saveStars148(token,still,saved,'unstar',x.threadId,x.messageId,crypto.randomUUID());paint();}catch{if(still()){panel.replaceChildren();status.textContent='Change not confirmed. Reopen Starred to check.';}}finally{busy=false;}});c.append(open,remove);panel.append(c);}
+    if(!saved.items.length)panel.append(node('p','No currently available starred messages.'));
+    if(saved.revision!==null)panel.append(postButton('Clear my stars',()=>{if(!still()||parityDialog||busy)return;parityOverlay('Clear private stars',still,({body,foot,live,close})=>{body.append(node('p','Remove all of your private stars, including unavailable messages. This does not delete or change any message.'));const confirm=postButton('Clear stars',async()=>{if(!live()||busy)return;busy=true;confirm.disabled=true;try{saved=await saveStars148(token,live,saved,'clear',null,null,crypto.randomUUID());close();paint();}catch{if(live()){close();panel.replaceChildren();status.textContent='Change not confirmed. Reopen Starred to check.';}}finally{busy=false;}});foot.append(confirm);});}));
+   };paint();
+  }catch{if(still())status.textContent='Starred messages could not be checked. Reopen to retry.';}
+ }
+ async function addThreadStars148(still,token,threadId,data,cards){
+  if(!cards.length)return;
+  try{let saved=await readStars148(token,still);if(!still())return;let busy=false;
+   const controls=[];const update=()=>{for(const {b,id} of controls){const starred=saved.items.some(x=>x.threadId===threadId&&x.messageId===id);b.textContent=starred?'Remove star':'Star message';b.setAttribute('aria-pressed',String(starred));b.disabled=busy;}};
+   for(const {a,id} of cards){const b=postButton('Star message',async()=>{if(!still()||busy||!a.isConnected)return;const was=saved.items.some(x=>x.threadId===threadId&&x.messageId===id);busy=true;update();try{saved=await saveStars148(token,still,saved,was?'unstar':'star',threadId,id,crypto.randomUUID());if(still())memberFeedback.textContent=was?'Private star removed.':'Message starred for you.';}catch{if(still()){memberFeedback.textContent='Star not confirmed. Reopen conversation to check current access.';for(const x of controls)x.b.remove();return;}}finally{busy=false;if(still())update();}});controls.push({b,id});a.append(b);}update();
+  }catch{}
+ }
  function pendingChat103(kind){
   const x=node('section');x.className='member-card ct-locked103';
   const descriptions={archived:'Conversation archive and restore are not connected yet.',starred:'Saving and reopening starred messages is not connected yet.',drafts:'Private message drafts and sending are not connected yet.'};
@@ -5057,7 +5081,7 @@ function spokenGBP(text){
   const fold=x=>String(x??'').normalize('NFKC').toLocaleLowerCase('en-GB'),term=fold(query);
   try{
    if(enable||['archived','starred','drafts'].includes(kind)){const r=await api('chat-check',{},token);if(r?.ok!==true||r.enabled!==true)throw Error('Unavailable');}
-   if(!still())return;if(['inbox','sent'].includes(kind)){const target=kind==='sent'?'outbox':unreadOnly?'inbox-unread':'inbox';if(location.hash!=='#'+target&&!(target==='inbox'&&location.hash==='#messages'))history.replaceState(null,'','#'+target);}if(['archived','starred','drafts'].includes(kind)){memberOutput.append(node('h2','Messages'));chatNavigation103(kind,false,'',still);pendingChat103(kind);memberFeedback.textContent='';return;}const r=await api('chat-read',{kind,threadId,messageId},token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');const data=r.data;
+   if(!still())return;if(['inbox','sent'].includes(kind)){const target=kind==='sent'?'outbox':unreadOnly?'inbox-unread':'inbox';if(location.hash!=='#'+target&&!(target==='inbox'&&location.hash==='#messages'))history.replaceState(null,'','#'+target);}if(['archived','starred','drafts'].includes(kind)){memberOutput.append(node('h2','Messages'));chatNavigation103(kind,false,'',still);memberFeedback.textContent='';if(kind==='starred'){await loadStarred148(still,token);return;}pendingChat103(kind);return;}const r=await api('chat-read',{kind,threadId,messageId},token);if(!still())return;if(r?.ok!==true)throw Error('Unavailable');const data=r.data;
    const button=(label,action)=>{const b=postButton(label,()=>{if(still())void action();});memberOutput.append(b);return b;};
    const card=(x)=>{const a=node('article');a.className='member-card';a.tabIndex=-1;a.append(node('p',x.body),clockNode116('small',x.created_at));memberOutput.append(a);return a;};
    let day=null,focused=null;const dateDivider=x=>{const d=new Date(x.created_at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});if(d!==day){day=d;memberOutput.append(node('h3',d));}};
@@ -5075,6 +5099,7 @@ function spokenGBP(text){
    }else if(kind==='thread'){
     if(data.id!==threadId||!Array.isArray(data.messages))throw Error('Unavailable');
     button(trail?.kind==='inbox'&&trail.unreadOnly?'Back to Unread':'Back to Inbox',()=>loadChat('inbox',null,null,false,trail?.kind==='inbox'?trail.query:'',threadId,null,trail?.kind==='inbox'&&trail.unreadOnly===true));
+    if(trail?.kind==='starred')button('Back to Starred',()=>chatFolder103('starred'));
     if(trail?.kind==='sent')button('Back to Sent',()=>loadChat('sent',null,null,false,trail.query,trail.focusId));
     if(trail?.kind==='notifications')button('Back to activity',()=>{updateNav('notifications');history.pushState(null,'','#notifications');void loadNotifications('conversations',null,trail.unreadOnly===true);});
     if(trail?.kind==='thread'&&trail.threadId===threadId)button('Back to reply',()=>loadChat('thread',threadId,null,false,trail.query,trail.focusId,trail.parent||null));
@@ -5094,12 +5119,12 @@ function spokenGBP(text){
     }
     const rows=data.messages.filter(x=>!term||fold(x.body).includes(term));
     if(focusId&&!rows.some(x=>x.id===focusId)){memberOutput.append(node('p','The referenced message is no longer available in this view.'));if(trail?.kind==='thread')button('Return to current conversation',()=>loadChat('thread',threadId));memberFeedback.textContent='';return;}
-    tools(rows);
+    tools(rows);const starCards148=[];
     for(const x of rows){
-     dateDivider(x);const a=card(x);if(x.id===focusId){focused=a;a.prepend(node('strong','Selected message'));}
+     dateDivider(x);const a=card(x);starCards148.push({a,id:x.id});if(x.id===focusId){focused=a;a.prepend(node('strong','Selected message'));}
      if(x.reply_to_id&&data.messages.some(m=>m.id===x.reply_to_id&&m.id!==x.id))a.append(postButton('Open original message',()=>{if(still())void loadChat('thread',threadId,null,false,'',x.reply_to_id,{kind:'thread',threadId,query,focusId:x.id,parent:trail});}));
     }
-    if(!rows.length)memberOutput.append(node('p','No matching messages to show.'));
+    if(!rows.length)memberOutput.append(node('p','No matching messages to show.'));void addThreadStars148(still,token,threadId,data,starCards148);
    }else if(kind==='sent-message'){
     if(data.id!==messageId||data.thread_id!==threadId)throw Error('Unavailable');
     button('Back to Sent',()=>loadChat('sent',null,null,false,trail?.kind==='sent'?trail.query:'',trail?.kind==='sent'?trail.focusId:null));button('Open conversation',()=>loadChat('thread',threadId,null,false,'',messageId,{kind:'sent',query:trail?.query||'',focusId:messageId}));card(data);
