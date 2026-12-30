@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-RwKEKHG58Y3KZVeWZk0HntY47wQ7JHJDno0LTgHMqvs='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-K4byu/Mq0NgNkEeFWovRDmJv3Wx7KllmaJatOVXEshQ='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3713,15 +3713,15 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const p=directPlayer129;if(!p)return;directPlayer129=null;clearInterval(p.timer);clearTimeout(p.wait);try{p.port?.postMessage({type:'stop'});p.port?.close();}catch{}p.frame?.remove();p.player.remove();if(message&&p.status.isConnected)p.status.textContent=message;
  }
  function playDirect129(host,status,row,revision,owner,still,read,same){
-  if(!still()||document.hidden||parityDialog||!revision||!['mp4','webm'].includes(row.kind))return;
+  if(!still()||document.hidden||parityDialog||!revision||!['mp4','webm','hls'].includes(row.kind))return;
   closeSavedVideo121();
   const url=directVideoTools128.parseDirectVideo128(row.url);if(!url||url.kind!==row.kind)return;
   const player=node('section'),note=node('p','Checking this saved direct video…'),stage=node('div');player.className='member-card';player.setAttribute('aria-label','Private direct video player');note.setAttribute('role','status');stage.style.width='100%';
   player.append(node('h4',row.title),node('p','Only me · Direct video. Your browser contacts the external source only when you load it. Playback requires the host to allow cross-origin video. No sign-in details are sent.'),postButton('Close direct player',()=>closeDirectPlayer129()),stage,note);host.prepend(player);
-  const p={player,status,frame:null,port:null,timer:null,wait:null,started:false,initial:false,checking:false};directPlayer129=p;
+  const p={player,status,frame:null,port:null,timer:null,wait:null,started:false,initial:false,checking:false,lastVerified:0};directPlayer129=p;
   const live=()=>directPlayer129===p&&still()&&!document.hidden&&player.isConnected&&player.getClientRects().length>0&&!parityDialog;
   const fail=msg=>{if(directPlayer129===p)closeDirectPlayer129(msg);};
-  async function verify(){const x=await read();if(!live()||x.ownerId!==owner||x.revision!==revision||!same(x.links.filter(v=>v.id===row.id),[row]))throw Error();}
+  async function verify(){const x=await read();if(!live()||x.ownerId!==owner||x.revision!==revision||!same(x.links.filter(v=>v.id===row.id),[row]))throw Error();p.lastVerified=performance.now();}
   void(async()=>{try{
    await verify();if(!live())return;
    const frame=node('iframe');frame.title='Isolated direct video player';frame.className='ct-direct-player129';frame.style.display='block';frame.style.width='100%';frame.style.height='clamp(240px, 58vw, 460px)';frame.style.border='0';frame.setAttribute('sandbox','allow-scripts');frame.referrerPolicy='no-referrer';frame.setAttribute('allow','fullscreen');frame.allowFullscreen=true;p.frame=frame;
@@ -3731,8 +3731,8 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
     if(t==='failed'&&p.started)note.textContent='The external source may not support cross-origin playback. Use Open direct source instead.';
    };
    p.port.start();frame.addEventListener('load',()=>{if(!live()||p.frame!==frame){c.port2.close();return;}frame.contentWindow.postMessage({type:'direct-video-init',url:url.url},'*',[c.port2]);},{once:true});
-   frame.src='https://chatternet.co.uk/private-direct-player129.html';stage.append(frame);p.wait=setTimeout(()=>{if(live()&&!p.initial)fail('The isolated player could not open. Use Open direct source instead.');},12000);
-   p.timer=setInterval(async()=>{if(!live()){if(directPlayer129===p)closeDirectPlayer129();return;}if(p.checking)return;p.checking=true;try{await verify();}catch{fail('This direct video or your access changed. Refresh before opening it again.');}finally{p.checking=false;}},8000);
+   frame.src=row.kind==='hls'?'https://chatternet.co.uk/private-hls-player131.html':'https://chatternet.co.uk/private-direct-player129.html';stage.append(frame);p.wait=setTimeout(()=>{if(live()&&!p.initial)fail('The isolated player could not open. Use Open direct source instead.');},12000);
+   p.timer=setInterval(async()=>{if(!live()){if(directPlayer129===p)closeDirectPlayer129();return;}if(performance.now()-p.lastVerified>=15000){fail('This direct video or your access could not be verified. Refresh before opening it again.');return;}if(p.checking||performance.now()-p.lastVerified<8000)return;p.checking=true;try{await verify();}catch{fail('This direct video or your access changed. Refresh before opening it again.');}finally{p.checking=false;}},500);
   }catch{fail('Could not verify this direct video. Refresh before opening it.');}})();
  }
 
@@ -3742,10 +3742,10 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const label=k=>k==='hls'?'HLS (M3U8)':k==='mp4'?'MP4':'WebM';
   const same=(a,b)=>T.directVideoLinks128(a)&&T.directVideoLinks128(b)&&a.length===b.length&&a.every((x,i)=>Object.keys(x).every(k=>x[k]===b[i][k]));
   const add=postButton('Add direct video link',()=>void edit(null));const refreshButton=postButton('Refresh direct links',()=>void refresh());add.disabled=true;
-  box.append(node('h4','Direct video and stream links'),node('p','Save permitted HTTPS MP4, WebM or HLS (M3U8) references privately. MP4 and WebM can open in an isolated browser player if the host allows cross-origin playback. HLS opens externally for now. Chatternet does not fetch or proxy these sources. Do not enter private signed links or access keys.'),add,refreshButton,status,list);host.append(box);
+  box.append(node('h4','Direct video and stream links'),node('p','Save permitted HTTPS MP4, WebM or HLS (M3U8) references privately. MP4, WebM and supported same-host HLS streams can open in isolated browser players if the host allows anonymous cross-origin playback. Open the source externally if playback is unsupported. Chatternet does not fetch or proxy these sources. Do not enter private signed links or access keys.'),add,refreshButton,status,list);host.append(box);
   async function read(){const r=await api('private-direct-video-read',{},token);if(!current()||r?.ok!==true||!T.directVideoResult128({action:'private-direct-video-read'},r.data,owner??r.data?.ownerId))throw Error();owner=r.data.ownerId;return r.data;}
   function render(){if(!current())return;list.replaceChildren();add.disabled=!saved||saved.links.length>=20;status.textContent=!saved?'Checking your direct video links…':saved.links.length?'Your saved private direct references.':'No private direct video links saved yet.';if(!saved)return;
-   for(const r of saved.links){const card=node('article');card.className='member-card';card.append(node('h5',r.title),node('p',r.description||'No description'),node('small','Only me · '+label(r.kind)+' · '+new URL(r.url).hostname),...(r.kind==='mp4'||r.kind==='webm'?[postButton('Play direct video here',()=>{if(current()&&saved)playDirect129(box,status,r,saved.revision,owner,current,read,same);})]:[]),postButton('Open direct source',()=>void open(r)),postButton('Edit direct video link',()=>void edit(r.id)),postButton('Remove direct video link',()=>void edit(r.id,true)));list.append(card);}
+   for(const r of saved.links){const card=node('article');card.className='member-card';card.append(node('h5',r.title),node('p',r.description||'No description'),node('small','Only me · '+label(r.kind)+' · '+new URL(r.url).hostname),...(['mp4','webm','hls'].includes(r.kind)?[postButton('Play direct video here',()=>{if(current()&&saved)playDirect129(box,status,r,saved.revision,owner,current,read,same);})]:[]),postButton('Open direct source',()=>void open(r)),postButton('Edit direct video link',()=>void edit(r.id)),postButton('Remove direct video link',()=>void edit(r.id,true)));list.append(card);}
   }
   async function refresh(message=null){if(!current())return;closeDirectPlayer129();const n=++seq;saved=null;render();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();if(message)status.textContent=message;}catch{if(current()&&n===seq)status.textContent='Could not verify your private direct links. Refresh to try again.';}}
   async function open(row){if(!current()||!saved||parityDialog)return;closeSavedVideo121();const revision=saved.revision,n=++seq;try{const latest=await read();if(!current()||n!==seq||parityDialog)return;saved=latest;render();const exact=latest.links.find(x=>x.id===row.id);if(latest.revision!==revision||!exact||!same([exact],[row])){status.textContent='This direct reference changed. Review the current list before opening it.';return;}const parsed=T.parseDirectVideo128(exact.url);if(!parsed||parsed.kind!==exact.kind)throw Error();
