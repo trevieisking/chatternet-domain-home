@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-R/yk4/+CiUgj0DICj9c5HQdE6LXfN9Cf6ZODtEVgCi8='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Mc1xOmd5Ya6X83+8N6cMfTNp6Lpo4nVjXBtMfmB2Hkk='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2595,22 +2595,45 @@ async function prepare(file){
   field.append(el);parent.append(field);return el;
  }
  function parityLock(label='Save changes'){const b=postButton(label,()=>{});b.disabled=true;b.title='Not connected to account storage yet';return b;}
+ const privateAnswerQuestions111=parityQuestions.filter(q=>!q.required&&q.id!=='bio');
+ const privateAnswerKeys111=privateAnswerQuestions111.map(q=>q.id);
+ const maxAnswer111=q=>q.id==='town'?60:q.type==='long'?150:80;
+ const blankAnswers111=()=>Object.fromEntries(privateAnswerKeys111.map(k=>[k,'']));
+ const validAnswerValues111=a=>a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length===privateAnswerKeys111.length&&privateAnswerQuestions111.every(q=>Object.hasOwn(a,q.id)&&typeof a[q.id]==='string'&&a[q.id]===a[q.id].trim()&&[...a[q.id]].length<=maxAnswer111(q)&&!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/.test(a[q.id]));
+ const sameAnswerValues111=(a,b)=>validAnswerValues111(a)&&validAnswerValues111(b)&&privateAnswerKeys111.every(k=>a[k]===b[k]);
+ const validAnswerResult111=(r,id)=>r?.ok===true&&r.data&&Object.keys(r.data).length===3&&r.data.ownerId===id&&(r.data.revision===null?r.data.answers===null:groupIdOK(r.data.revision)&&validAnswerValues111(r.data.answers));
  function showProfileQuestions(host,still,profile=null){
-  const box=node('section');box.className='member-card';box.setAttribute('aria-label','Profile questions');box.append(node('h3','Your 20 profile questions'),node('p','Your account basics and optional answers. Existing account details use the connected profile settings; the additional answer fields are not yet connected to permanent storage.'));
-  const list=node('dl');list.className='ct-parity-question-list';
-  for(const q of parityQuestions){const title=q.id==='rules'?'Community rules':q.label;const value=q.id==='name'&&profile?.name?profile.name:q.id==='bio'&&profile?.about?profile.about:q.id==='name'||q.id==='profile'||q.id==='bio'?'Manage in profile settings':q.id==='rules'?'Account rules remain separate':'Not connected yet';list.append(node('dt',title),node('dd',value));}
-  const edit=postButton('Edit your 20 profile answers',()=>openQuestionDraft(still,profile,box));box.append(edit,list);host.append(box);
+  const box=node('section');box.className='member-card';box.setAttribute('aria-label','Profile questions');box.append(node('h3','Your 20 profile questions'),node('p','Your account basics and optional answers. These additional answers are private to your own account. Existing About and profile visibility are managed separately.'));
+  const list=node('dl');list.className='ct-parity-question-list';const status=node('p');status.setAttribute('role','status');const token=grant,id=profile?.id,owner=()=>still()&&!document.hidden&&token===grant&&groupIdOK(id)&&profileView?.own&&profileView.id===id&&box.isConnected;
+  let epoch=0;const current=()=>owner()&&box.isConnected;let saved=null;
+  function paint(data=null){list.replaceChildren();for(const q of parityQuestions){const title=q.id==='rules'?'Community rules':q.label;const value=q.id==='name'&&profile?.name?profile.name:q.id==='bio'&&profile?.about?profile.about:q.id==='name'||q.id==='profile'||q.id==='bio'?'Manage in profile settings':q.id==='rules'?'Account rules remain separate':q.required?'Manage in account settings':data?(data.answers?.[q.id]||'No answer saved'):'Not verified';list.append(node('dt',title),node('dd',value));}}
+  async function fetchAnswers(){const gate=await api('profile-check',{},token);if(!current()||gate?.ok!==true||gate.enabled!==true)throw Error();const r=await api('private-profile-answers-read',{},token);if(!current()||!validAnswerResult111(r,id))throw Error();return r.data;}
+  async function refresh(open=false){if(!current())return;const n=++epoch;edit.disabled=reload.disabled=true;saved=null;paint();status.textContent='Checking your private answers…';try{const data=await fetchAnswers();if(!current()||n!==epoch)return;saved=data;paint(data);status.textContent=data.revision===null?'No optional answers saved yet.':'Private answers loaded.';if(open)openQuestionDraft(current,profile,box,token,saved,fetchAnswers,refresh,edit);}catch{if(current()&&n===epoch){paint();status.textContent='Your private answers could not be verified. Refresh to try again.';}}finally{if(current()&&n===epoch){edit.disabled=reload.disabled=false;}}}
+  const edit=postButton('Edit your 20 profile answers',()=>refresh(true));const reload=postButton('Refresh private answers',()=>refresh(false));box.append(edit,reload,status,list);host.append(box);paint();void refresh();
  }
- function openQuestionDraft(still,profile,box){
+ function openQuestionDraft(still,profile,box,token,saved,fetchAnswers,refresh,opener){
+  const id=profile.id;
   parityOverlay('Edit your 20 profile answers',still,({body,foot,live,close})=>{
-   const groups=['Account basics','Introduce yourself','What you enjoy','Find your people'],answers=[],vis=[];
-   body.append(node('p','Review the original profile setup. You do not need to create another account. The first five account settings are managed separately; optional answers in this preview are not saved or shared.'));
+   const groups=['Account basics','Introduce yourself','What you enjoy','Find your people'],fields=new Map(),vis=[];
+   const baseline=saved.answers??blankAnswers111();let busy=false,pending=null;
+   body.append(node('p','Your 14 additional answers can be saved privately or cleared. They are not visible to other members. Existing profile name, username, About, post audience and rules are managed separately.'));
    for(let i=0;i<4;i++){const section=node('section');section.className='member-card';section.append(node('h3',groups[i]));for(const q of parityQuestions.slice(i*5,i*5+5)){
-    if(q.required){section.append(node('p',q.id==='rules'?'Community rules — no new agreement required to edit your profile.':q.label+(q.id==='name'&&profile?.name?' — '+profile.name:' — manage separately')));continue;}
-    const el=parityField(section,q.label,q.type==='long'?'textarea':'text',null,q.id==='bio'&&profile?.about?profile.about:'');el.maxLength=q.id==='bio'?2000:q.id==='town'?60:q.type==='long'?150:80;
-    const v=parityField(section,'Show '+q.label.toLowerCase()+' on profile','checkbox');v.checked=false;v.disabled=true;v.title='Field visibility needs its database connection';answers.push([q,el]);vis.push(v);
+    if(q.required||q.id==='bio'){section.append(node('p',q.id==='rules'?'Community rules — no new agreement required to edit your profile.':q.label+(q.id==='name'&&profile.name?' — '+profile.name:q.id==='bio'?' — edit in your existing profile and privacy form':' — manage separately')));continue;}
+    const el=parityField(section,q.label,q.type==='long'?'textarea':'text',null,baseline[q.id]??'');el.maxLength=maxAnswer111(q);
+    const v=parityField(section,'Show '+q.label.toLowerCase()+' on profile','checkbox');v.checked=false;v.disabled=true;v.title='Sharing these optional answers is not connected';fields.set(q.id,el);vis.push(v);
    }body.append(section);}
-   const preview=postButton('Preview my answers',()=>{if(!live()||!box.isConnected)return;const result=node('section');result.className='member-card';result.setAttribute('aria-label','Unsaved profile answers');result.append(node('h4','Your private answer preview'),node('p','Not saved. Only shown on this page until you leave or discard it.'));for(const [q,el] of answers)if(el.value.trim())result.append(node('strong',q.label),node('p',el.value.trim()));result.append(postButton('Discard preview',()=>result.remove()));box.querySelector('[aria-label="Unsaved profile answers"]')?.remove();box.append(result);close();});foot.append(preview,parityLock('Save profile answers'));
+   const status=node('p');status.setAttribute('role','status');foot.append(status);
+   const payload=()=>Object.fromEntries([...fields].map(([k,el])=>[k,el.value.trim()]));
+   const confirmClear=parityField(body,'I want to clear all my optional answers','checkbox');confirmClear.checked=false;
+   const clear=postButton('Clear all answers in this form',()=>{if(!live()||busy||pending||!confirmClear.checked)return;for(const field of fields.values())field.value='';status.textContent='All optional fields are blank. Save profile answers to remove the stored text.';confirmClear.checked=false;clear.disabled=true;});clear.disabled=true;confirmClear.onchange=()=>clear.disabled=!confirmClear.checked||busy||!!pending;
+   body.append(clear);
+   const preview=postButton('Preview my answers',()=>{if(!live()||busy||pending||!box.isConnected)return;const values=payload();if(!validAnswerValues111(values)){status.textContent='Check the answer lengths and characters.';return;}const result=node('section');result.className='member-card';result.setAttribute('aria-label','Unsaved profile answers');result.append(node('h4','Your private answer preview'),node('p','Not saved. Only shown on this page until you leave or discard it.'));for(const q of privateAnswerQuestions111)if(values[q.id])result.append(node('strong',q.label),node('p',values[q.id]));result.append(postButton('Discard preview',()=>result.remove()));box.querySelector('[aria-label="Unsaved profile answers"]')?.remove();box.append(result);close();if(still())opener.focus({preventScroll:true});});
+   const save=postButton('Save profile answers',async()=>{if(!live()||busy)return;let values=payload();if(!validAnswerValues111(values)){status.textContent='Check the answer lengths and characters.';return;}if(!pending)pending={expectedRevision:saved.revision,requestId:crypto.randomUUID(),answers:values};else if(!sameAnswerValues111(pending.answers,values)){status.textContent='Close and reopen to verify the earlier save before changing the answers.';return;}
+    busy=true;save.disabled=preview.disabled=clear.disabled=confirmClear.disabled=true;for(const f of fields.values())f.disabled=true;status.textContent='Saving your private answers…';
+    try{const r=await api('private-profile-answers-save',pending,token);if(!live())return;if(!validAnswerResult111(r,id)||r.data.revision===saved.revision||!sameAnswerValues111(r.data.answers,pending.answers))throw Error();close();if(still()){await refresh(false);if(still())opener.focus({preventScroll:true});}}
+    catch{if(live()){status.textContent='Could not confirm the save. Retry this exact request or close and reopen to check your saved answers.';save.disabled=false;save.textContent='Retry same save';}}
+    finally{busy=false;}
+   });foot.append(preview,save);
   });
  }
  function renderPrototypeSettings(still,profile=null,handlers={}){
