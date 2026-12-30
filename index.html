@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5uHEIE+r7i+e5y40v3qrG6r0iBBLigpP2WBQGt7SOCA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ncv7MQNYDIM8DopCKfobeR32gIkpEA2CsaSRdn9tM8I='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1613,8 +1613,14 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
   else if(host==='player.vimeo.com'&&/^\/video\/[1-9][0-9]{0,14}\/?$/.test(h)&&only([])){provider='vimeo';id=h.split('/')[2];}
   return id&&canonicalMusicLink(provider,id)?{provider,providerId:id}:null;
  }catch{return null;}}
- function mountMusicLinks(source,initialKind='audio',autoCreate=false){
+ function validSearchMusicLink(x,k){
+  const text=(v,min,max)=>typeof v==='string'&&[...v].length>=min&&[...v].length<=max&&v===v.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
+  return x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')==='artist,audience,description,id,kind,provider,revision,sourceKind,title'&&groupIdOK(x.id)&&x.kind===k&&['audio','video'].includes(k)&&x.sourceKind==='link'&&x.audience==='owner'&&['youtube','vimeo'].includes(x.provider)&&Number.isSafeInteger(x.revision)&&x.revision>=1&&x.revision<=9007199254740990&&text(x.title,1,96)&&text(x.description,0,400)&&text(x.artist,0,96);
+ }
+ function sameSearchMusicLink(x,y,k){return validSearchMusicLink(x,k)&&validSearchMusicLink(y,k)&&['id','kind','sourceKind','audience','provider','revision','title','artist','description'].every(f=>x[f]===y[f]);}
+ function mountMusicLinks(source,initialKind='audio',autoCreate=false,selection=null){
   if(!source.still())return;clearMusicLinks();const root=node('section');root.className='card';root.setAttribute('aria-label','My saved media links');const v={root,source,kind:initialKind,seq:0,after:null,trail:[],rows:[],ready:false,busy:false,start:null};musicLinkView=v;
+  let selected=selection&&validSearchMusicLink(selection.row,initialKind)&&(selection.after===null||groupIdOK(selection.after))&&Array.isArray(selection.trail)&&selection.trail.length<=2&&selection.trail.every(x=>x===null||groupIdOK(x))?selection:null;
   const still=n=>musicLinkView===v&&source.still()&&v.seq===n;
   const validKind=k=>['audio','video'].includes(k),revOK=x=>Number.isSafeInteger(x)&&x>=1&&x<=9007199254740990,txt=(x,min,max)=>typeof x==='string'&&[...x].length>=min&&[...x].length<=max&&x===x.trim()&&!/[\u0000-\u001f\u007f-\u009f]/.test(x);
   const validRow=(x,k,detail=false)=>x&&Object.keys(x).sort().join(',')===(detail?'artist,audience,description,id,kind,provider,providerId,revision,sourceKind,title':'artist,audience,description,id,kind,provider,revision,sourceKind,title')&&groupIdOK(x.id)&&x.kind===k&&x.sourceKind==='link'&&['youtube','vimeo'].includes(x.provider)&&(!detail||canonicalMusicLink(x.provider,x.providerId))&&revOK(x.revision)&&txt(x.title,1,96)&&txt(x.description,0,400)&&txt(x.artist,0,96)&&x.audience==='owner';
@@ -1624,10 +1630,11 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
   function setBusy(b){v.busy=b;create.disabled=b||!v.ready;refresh.disabled=b;audios.disabled=videos.disabled=b;for(const btt of out.querySelectorAll('button'))btt.disabled=b;}
   async function load(k,after,trail,openCreate=false){
    if(!validKind(k)||!source.still()||musicLinkView!==v||musicLinkDialog||v.busy)return;const n=++v.seq;v.kind=k;v.after=after;v.trail=trail;v.rows=[];v.ready=false;out.replaceChildren();setBusy(true);audios.setAttribute('aria-pressed',String(k==='audio'));videos.setAttribute('aria-pressed',String(k==='video'));create.textContent='Save '+label(k);status.textContent='Checking your private '+label(k)+'s…';
-   try{const r=await request({action:'music-links',kind:k,after},n);if(!Array.isArray(r)||r.length>41||!r.every((x,i)=>validRow(x,k)&&(i?x.id>r[i-1].id:after===null||x.id>after)))throw Error();v.rows=r.slice(0,40);v.ready=true;status.textContent=v.rows.length?'Saved '+label(k)+'s · Only me':'No saved '+label(k)+'s yet.';
-    for(const row of v.rows){const card=node('article');card.className='member-card';card.append(node('h4',row.title),node('p','Only me · '+(row.kind==='audio'?'Music':'Video')+' link · '+(row.provider==='youtube'?'YouTube':'Vimeo')),node('p',row.description));if(row.artist)card.append(node('p','Artist or creator: '+row.artist));const controls=node('div');controls.className='account-bottom';controls.append(postButton('Edit '+label(row.kind),()=>void edit('edit',row)),postButton('Delete '+label(row.kind),()=>void edit('remove',row)));card.append(controls);out.append(card);}
+   try{const r=await request({action:'music-links',kind:k,after},n);if(!Array.isArray(r)||r.length>41||!r.every((x,i)=>validRow(x,k)&&(i?x.id>r[i-1].id:after===null||x.id>after)))throw Error();v.rows=r.slice(0,40);v.ready=true;status.textContent=v.rows.length?'Saved '+label(k)+'s · Only me':'No saved '+label(k)+'s yet.';let selectedCard=null;
+    for(const row of v.rows){const card=node('article');card.className='member-card';card.append(node('h4',row.title),node('p','Only me · '+(row.kind==='audio'?'Music':'Video')+' link · '+(row.provider==='youtube'?'YouTube':'Vimeo')),node('p',row.description));if(row.artist)card.append(node('p','Artist or creator: '+row.artist));const controls=node('div');controls.className='account-bottom';controls.append(postButton('Edit '+label(row.kind),()=>void edit('edit',row)),postButton('Delete '+label(row.kind),()=>void edit('remove',row)));card.append(controls);if(selected&&sameSearchMusicLink(row,selected.row,k)){card.tabIndex=-1;card.dataset.ctSelectedMusicLink='true';card.setAttribute('aria-label','Selected saved '+label(k)+': '+row.title);selectedCard=card;}out.append(card);}
+    if(selected){selected=null;if(selectedCard){status.textContent='Selected saved '+label(k)+' found. Use its existing controls.';selectedCard.focus({preventScroll:true});selectedCard.scrollIntoView({block:'center',inline:'nearest'});}else status.textContent='This selected saved link changed or is unavailable. Use the current list or return to Search.';}
     const paging=node('div');paging.className='account-bottom';if(trail.length)paging.append(postButton('Previous page',()=>void load(k,trail.at(-1),trail.slice(0,-1))));if(r.length===41)paging.append(postButton('Next page',()=>void load(k,r[39].id,[...trail,after])));out.append(paging);
-   }catch{if(still(n)){v.rows=[];out.replaceChildren();status.textContent='Private media links unavailable. Refresh to check access.';}}finally{if(still(n)){setBusy(false);if(openCreate&&v.ready)void edit('create');}}
+   }catch{if(still(n)){v.rows=[];out.replaceChildren();status.textContent=selected?'This selected saved link changed or is unavailable. Refresh to check access.':'Private media links unavailable. Refresh to check access.';selected=null;}}finally{if(still(n)){setBusy(false);if(openCreate&&v.ready)void edit('create');}}
   }
   v.start=k=>{if(v.busy||musicLinkDialog||musicCollectionDialog||localAudioDialog||!source.still())return;if(k===v.kind&&v.ready)void edit('create');else void load(k,null,[],true);};
   function closeEditor(d){if(musicLinkDialog!==d)return;musicLinkDialog=null;if(d.open)d.close();d.replaceChildren();d.remove();}
@@ -1649,10 +1656,10 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
     catch{if(live()){busy=false;cancel.disabled=save.disabled=false;note.textContent='Save could not be confirmed. Retry the exact request or close and check saved links. Duplicate links are not added.';save.textContent='Retry exact request';}}
    };d.addEventListener('cancel',e=>{e.preventDefault();stop();});d.addEventListener('close',()=>{if(musicLinkDialog===d)closeEditor(d);});d.showModal();(fields.url??confirm).focus({preventScroll:true});
   }
-  void load(initialKind,null,[],autoCreate);
+  void load(initialKind,selected?.after??null,selected?.trail??[],autoCreate&&!selected);
  }
 
- function loadPrivateMusic(initialKind='playlist',autoCreate=false,linkKind='audio',autoLink=false){if(!active()||document.hidden)return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=viewGeneration,source={token,still:()=>active()&&!document.hidden&&grant===token&&revision===rev&&view===viewGeneration&&currentSection==='music'};const open=postButton('Preview local audio',()=>openLocalAudio(source));open.id='ct-preview-local-audio';memberOutput.append(node('h2','Music'),node('p','Preview your own local audio privately on this device.'),open,postButton('Preview a local video',()=>openLocalVideo(source)),node('p','Local previews do not save a track. Hosted uploads and adding tracks remain unavailable.'));mountMusicCollections(source,initialKind,autoCreate);mountMusicLinks(source,linkKind,autoLink);}
+ function loadPrivateMusic(initialKind='playlist',autoCreate=false,linkKind='audio',autoLink=false,selection=null){if(!active()||document.hidden)return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=viewGeneration,source={token,still:()=>active()&&!document.hidden&&grant===token&&revision===rev&&view===viewGeneration&&currentSection==='music'};const open=postButton('Preview local audio',()=>openLocalAudio(source));open.id='ct-preview-local-audio';memberOutput.append(node('h2','Music'),node('p','Preview your own local audio privately on this device.'),open,postButton('Preview a local video',()=>openLocalVideo(source)),node('p','Local previews do not save a track. Hosted uploads and adding tracks remain unavailable.'));mountMusicCollections(source,initialKind,autoCreate);mountMusicLinks(source,linkKind,autoLink,selection);}
 
  let photoDialog=null,photoState=null,photoBusy=false,photoSequence=0,privateWriterView=false;
  let privateWriterSelection=null,privateWriterHistory=null,privateHistoryDialog=null,pendingPrivatePost=null,pendingPrivateBlog=null,privatePostShareDialog=null;
@@ -2148,12 +2155,12 @@ async function prepare(file){
  let privateSearchView=null,privateSearchDialog=null;
  function closePrivateSearch(){if(privateSearchDialog){const d=privateSearchDialog;privateSearchDialog=null;if(d.open)d.close();d.remove();}}
  function clearPrivateSearch(){privateSearchView=null;closePrivateSearch();}
- const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts'};
+ const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links'};
  function searchPage(prompt=false){
   if(!active()){show();return;}
   clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view};privateSearchView=state;
   const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&privateSearchView===state;
-  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls, quizzes and your own private posts. Search does not change access or include private messages.'));
+  memberOutput.append(node('h2','Search'),node('p','Find your currently accessible feed, joined groups, blogs, polls, quizzes, private posts and privately saved Music and video links. Search does not change access or include private messages.'));
   const edit=postButton('Search connected content',()=>openPrivateSearch());memberOutput.append(edit);const results=node('section');results.id='ct-private-search-results';memberOutput.append(results);
   memberFeedback.textContent='Enter a search term to get started.';
   function openPrivateSearch(){
@@ -2188,6 +2195,17 @@ async function prepare(file){
     for(const page of pages){const fresh=await get(page.after);if(JSON.stringify(fresh)!==JSON.stringify(page.r))throw Error();}
     const freshGate=await api('writer-check',{kind:'personal',id:null},token);if(!valid()||freshGate?.ok!==true||freshGate.kind!=='personal'||freshGate.id!==null||freshGate.enabled!==true)throw Error();
     for(const page of pages)for(const x of page.r.posts)add('My private post',x.id,x.body.slice(0,90)||'Private post','Private · '+new Date(x.created_at).toLocaleDateString('en-GB'),()=>{if(!valid())return;updateNav('feed');history.pushState(null,'','#private-post='+x.id);void loadWriter('personal',null,true,x.id);});
+   });
+   await section('mediaLinks',async()=>{
+    const pages=[],seen=new Set();
+    for(const k of ['audio','video']){let after=null,trail=[];
+     const get=async cursor=>{const d=await read('music-links',{kind:k,after:cursor});if(!Array.isArray(d)||d.length>41||!d.every((x,i)=>validSearchMusicLink(x,k)&&(i?x.id>d[i-1].id:cursor===null||x.id>cursor)))throw Error();return d;};
+     for(let page=0;page<3;page++){const d=await get(after);for(const x of d.slice(0,40)){if(seen.has(k+':'+x.id))throw Error();seen.add(k+':'+x.id);}pages.push({k,after,trail:[...trail],d,get});if(d.length<41)break;if(page===2&&!limited.includes(searchKinds.mediaLinks))limited.push(searchKinds.mediaLinks);trail.push(after);after=d[39].id;}
+    }
+    // Each page was scope-checked by the server; re-read the snapshot before displaying a combined search result.
+    for(const p of pages){const fresh=await p.get(p.after);if(fresh.length!==p.d.length||!fresh.every((x,i)=>sameSearchMusicLink(x,p.d[i],p.k)))throw Error();}
+    if(!valid())throw Error();
+    for(const p of pages)for(const x of p.d.slice(0,40)){const provider=x.provider==='youtube'?'YouTube':'Vimeo';if(match(x.title,x.artist,x.description,provider))add(p.k==='audio'?'My music link':'My video link',x.id,x.title,[provider,x.artist,x.description].filter(Boolean).join(' · '),choose('music',()=>loadPrivateMusic('playlist',false,p.k,false,{row:x,after:p.after,trail:p.trail})));}
    });
    if(!valid())return;
    // Recheck the opaque grant before showing or opening results; each destination has its own current-access read.
