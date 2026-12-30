@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-jMR4lRyJAN2QVeTL1TiNS4aHVNXGZflvekPpDpm5CcM='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-om6bM56xFZy1BbCD9JQxg2pHY/2BjG731Y+GtwL0glI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3324,7 +3324,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  }
 
  let savedVideo121=null;
- function closeSavedVideo121(restore=false,message=''){
+ function closeSavedVideo121(restore=false,message=''){closeExternalPlayer126();
   const x=savedVideo121;if(!x)return;savedVideo121=null;clearInterval(x.timer);x.abort.abort();if(x.video){x.video.pause();x.video.removeAttribute('src');x.video.load();}if(x.url){URL.revokeObjectURL(x.url);x.url=null;}
   x.player.remove();if(x.status.isConnected)x.status.textContent=message;if(x.button.isConnected)x.button.disabled=false;
   if(restore&&x.still()&&x.button.isConnected)x.button.focus({preventScroll:true});
@@ -3484,19 +3484,57 @@ function externalVideoRequest125(x){
 function externalVideoResult125(input,x,owner){return exact(x,['ownerId','revision','links'])&&externalVideoUuid125(owner)&&x.ownerId===owner&&(x.revision===null?x.links?.length===0:externalVideoUuid125(x.revision))&&externalVideoLinks125(x.links)&&(input.action==='private-external-video-read'||x.revision!==null&&x.links.length===input.links.length&&x.links.every((v,i)=>Object.keys(v).every(k=>v[k]===input.links[i]?.[k])));}
 
 return {externalVideoLinks125,parseExternalVideo125,externalVideoURL125,externalVideoResult125};})();
+ // One explicitly opened, current-account private reference player. No third-party
+ // scripts or iframe contact before Play here; no provider-ready/playback claim.
+ let externalPlayer126=null;
+ function closeExternalPlayer126(message=''){
+  const p=externalPlayer126;if(!p)return;externalPlayer126=null;clearInterval(p.timer);clearTimeout(p.loadTimer);p.observer?.disconnect();if(p.frame){p.frame.removeAttribute('src');p.frame.remove();p.frame=null;}p.player.remove();if(message&&p.status.isConnected)p.status.textContent=message;
+ }
+ function externalEmbedURL126(p,id){
+  if(!externalVideoTools125.externalVideoURL125(p,id))return null;
+  return p==='youtube'?'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=0&controls=1':p==='vimeo'?'https://player.vimeo.com/video/'+id+'?autoplay=0&dnt=1':null;
+ }
+ function playExternalVideo126(host,status,row,revision,owner,still,read,same){
+  if(!still()||document.hidden||parityDialog||!revision||host.getClientRects().length===0)return;
+  closeSavedVideo121(); // also closes any existing external player
+  const player=node('section'),stage=node('div'),note=node('p','Checking your current private video reference…');
+  player.className='member-card';player.style.padding='0.65rem';player.setAttribute('aria-label','External video player');stage.style.width='100%';note.setAttribute('role','status');
+  const p={player,stage,note,status,frame:null,timer:null,loadTimer:null,observer:null};externalPlayer126=p;
+  const label=row.provider==='youtube'?'YouTube':'Vimeo';const close=postButton('Close external player',()=>closeExternalPlayer126());
+  player.append(node('h4',row.title),node('p','Only me · '+label+' reference. Loading the provider contacts its own service. Provider permissions, restrictions and player controls apply.'),close,stage,note);const h=[...host.children].find(el=>el.tagName==='H2');if(h)h.after(player);else host.prepend(player);
+  const live=()=>externalPlayer126===p&&still()&&!document.hidden&&player.isConnected&&player.getClientRects().length>0;
+  const fail=message=>{if(externalPlayer126===p)closeExternalPlayer126(message);};
+  const matches=x=>x&&x.ownerId===owner&&x.revision===revision&&same(x.links.filter(v=>v.id===row.id),[row]);
+  async function verify(){const x=await read();if(!live()||!matches(x))throw Error('reference changed');return x;}
+  void (async()=>{
+   try{await verify();if(!live())return;const url=externalEmbedURL126(row.provider,row.providerId),official=externalVideoTools125.externalVideoURL125(row.provider,row.providerId);if(!url||!official)throw Error();
+    const fallback=node('a','Open on '+label+' instead');fallback.href=official;fallback.target='_blank';fallback.rel='noopener noreferrer';fallback.referrerPolicy='no-referrer';fallback.className='community-back';fallback.onclick=e=>{if(!live())e.preventDefault();};player.append(fallback);
+    if(stage.getBoundingClientRect().width<200){note.textContent='The embedded player needs at least 200 pixels of width. Use the official link instead.';return;}
+    const frame=node('iframe');frame.title=label+' private external player';frame.className='ct-external-player126';frame.style.display='block';frame.style.width='100%';frame.style.minWidth='200px';frame.style.height='clamp(200px, 52vw, 440px)';frame.style.minHeight='200px';frame.style.border='0';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');frame.setAttribute('allow','fullscreen; encrypted-media; picture-in-picture');frame.referrerPolicy='strict-origin-when-cross-origin';frame.allowFullscreen=true;p.frame=frame;
+    note.textContent='Opening the provider’s player. Press Play using its own controls; playback depends on the provider.';
+    frame.addEventListener('load',()=>{if(live()&&p.frame===frame){clearTimeout(p.loadTimer);note.textContent='Provider player opened. Use its own controls. If it cannot play, open the official link instead.';}},{once:true});
+    frame.addEventListener('error',()=>{if(live()&&p.frame===frame)note.textContent='The provider player could not open. Use the official link instead.';},{once:true});
+    frame.src=url;stage.append(frame);p.loadTimer=setTimeout(()=>{if(live())note.textContent='The provider is taking longer to respond. You can open the official link instead.';},12000);
+    let checking=false;p.timer=setInterval(async()=>{if(!live()){if(externalPlayer126===p)closeExternalPlayer126();return;}if(checking)return;checking=true;try{await verify();}catch{fail('This video reference or your access changed. The provider player was closed. Refresh your saved references.');}finally{checking=false;}},8000);
+    if(typeof ResizeObserver==='function'){p.observer=new ResizeObserver(()=>{if(live()&&stage.getBoundingClientRect().width<200){fail('The player was closed because its viewport is too narrow. Open on the provider instead.');}});p.observer.observe(stage);}
+   }catch{if(externalPlayer126===p)fail('Could not verify the current private video reference. Refresh before opening it.');}
+  })();
+ }
  function externalVideoPanel125(host,still,token){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','My private external video references');const status=node('p','Checking your private video references…');status.setAttribute('role','status');const list=node('div');let seq=0,saved=null,owner=null;
   const current=()=>still()&&!document.hidden&&grant===token&&box.isConnected;
   const label=p=>p==='youtube'?'YouTube':'Vimeo';
   const same=(a,b)=>externalVideoTools125.externalVideoLinks125(a)&&externalVideoTools125.externalVideoLinks125(b)&&a.length===b.length&&a.every((x,i)=>Object.keys(x).every(k=>x[k]===b[i][k]));
   const add=postButton('Add external video link',()=>void edit(null));const refreshButton=postButton('Refresh video links',()=>void refresh());add.disabled=true;
-  box.append(node('h4','External video links'),node('p','Save your own or permitted YouTube and Vimeo video references privately. Open a link on its provider in a new tab. Nothing is uploaded, played automatically or published here. Mux uploads and embedded playback are separate.'),add,refreshButton,status,list);host.append(box);
+  box.append(node('h4','External video links'),node('p','Save your own or permitted YouTube and Vimeo video references privately. Choose Play here to load the provider’s own player, or open the official provider in a new tab. Nothing is uploaded, automatically played or published here. Mux uploads remain separate.'),add,refreshButton,status,list);host.append(box);
   async function read(){const r=await api('private-external-video-read',{},token);if(!current()||r?.ok!==true||!externalVideoTools125.externalVideoResult125({action:'private-external-video-read'},r.data,owner??r.data?.ownerId))throw Error();owner=r.data.ownerId;return r.data;}
   function render(){if(!current())return;list.replaceChildren();add.disabled=!saved||saved.links.length>=20;status.textContent=!saved?'Checking your private video references…':saved.links.length?'Your saved private video references.':'No private external video links saved yet.';if(!saved)return;
-   for(const r of saved.links){const card=node('article');card.className='member-card';card.append(node('h5',r.title),node('p',r.description||'No description'),node('small','Only me · '+label(r.provider)+' reference'),postButton('Open on '+label(r.provider),()=>void open(r)),postButton('Edit external video',()=>void edit(r.id)),postButton('Remove external video',()=>void edit(r.id,true)));list.append(card);}
+   for(const r of saved.links){const card=node('article');card.className='member-card';card.append(node('h5',r.title),node('p',r.description||'No description'),node('small','Only me · '+label(r.provider)+' reference'),postButton('Play here',()=>play(r)),postButton('Open on '+label(r.provider),()=>void open(r)),postButton('Edit external video',()=>void edit(r.id)),postButton('Remove external video',()=>void edit(r.id,true)));list.append(card);}
   }
-  async function refresh(message=null){if(!current())return;const n=++seq;saved=null;render();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();if(message)status.textContent=message;}catch{if(current()&&n===seq)status.textContent='Could not verify your private video references. Refresh to try again.';}}
-  async function open(row){if(!current()||!saved||parityDialog)return;const previous=saved.revision,n=++seq;try{const latest=await read();if(!current()||n!==seq||parityDialog)return;saved=latest;render();const exact=latest.links.find(x=>x.id===row.id);if(latest.revision!==previous||!exact||!same([exact],[row])){status.textContent='This reference changed. Review the current list before opening it.';return;}
+  async function refresh(message=null){if(!current())return;closeExternalPlayer126();const n=++seq;saved=null;render();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();if(message)status.textContent=message;}catch{if(current()&&n===seq)status.textContent='Could not verify your private video references. Refresh to try again.';}}
+  function play(row){if(!current()||!saved||parityDialog)return;playExternalVideo126(memberOutput, status,row,saved.revision,saved.ownerId,current,read,same);}
+  async function open(row){if(!current()||!saved||parityDialog)return;closeExternalPlayer126();const previous=saved.revision,n=++seq;try{const latest=await read();if(!current()||n!==seq||parityDialog)return;saved=latest;render();const exact=latest.links.find(x=>x.id===row.id);if(latest.revision!==previous||!exact||!same([exact],[row])){status.textContent='This reference changed. Review the current list before opening it.';return;}
     const url=externalVideoTools125.externalVideoURL125(exact.provider,exact.providerId);if(!url)throw Error();
     parityOverlay('Open on '+label(exact.provider),current,({body,foot,live,close})=>{
      body.append(node('h3',exact.title),node('p','This opens the provider’s own website in a new tab. Chatternet does not upload, stream or verify the linked video. Please only open material you are entitled to view.'));
@@ -3505,7 +3543,7 @@ return {externalVideoLinks125,parseExternalVideo125,externalVideoURL125,external
     });
    }catch{if(current()&&n===seq)status.textContent='Could not verify the currently saved link. Refresh to try again.';}
   }
-  async function edit(id,remove=false){if(!current()||!saved||parityDialog)return;const n=++seq;try{const latest=await read();if(!current()||n!==seq||parityDialog)return;saved=latest;render();const r=id?saved.links.find(x=>x.id===id):null;if(id&&!r||!id&&saved.links.length>=20)return;
+  async function edit(id,remove=false){if(!current()||!saved||parityDialog)return;closeExternalPlayer126();const n=++seq;try{const latest=await read();if(!current()||n!==seq||parityDialog)return;saved=latest;render();const r=id?saved.links.find(x=>x.id===id):null;if(id&&!r||!id&&saved.links.length>=20)return;
     const snapshot=saved;parityOverlay(remove?'Remove external video link':r?'Edit external video link':'Add private external video link',current,({body,foot,live,close})=>{
      let url=null,title=null,desc=null,rights=null,pending=null,busy=false;const itemId=r?.id??crypto.randomUUID();
      if(remove){body.append(node('strong',r.title),node('p','Remove this private reference only. The original video on '+label(r.provider)+' is not changed or deleted.'));rights=parityField(body,'Confirm removal of this link','checkbox');}
@@ -3526,7 +3564,7 @@ return {externalVideoLinks125,parseExternalVideo125,externalVideoURL125,external
  function loadOwnVideos121(host,still,token,onVideoChange=null){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','My saved gallery videos');const note=node('p','Checking your private video gallery…');note.setAttribute('role','status');const list=node('div');let seq=0;
   const current=()=>still()&&box.isConnected&&token===grant&&!document.hidden;
-  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references are below. Mux and embedded external playback are not connected yet.'),refresh,note,list);host.append(box);videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token);
+  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references and provider players are below. Mux uploads remain separate.'),refresh,note,list);host.append(box);videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token);
   async function load(){if(!current())return;closeSavedVideo121();const n=++seq;list.replaceChildren();note.textContent='Checking your private video gallery…';try{const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;note.textContent=rows.length?'Only you can see these saved videos.':'No verified direct gallery videos found.';paintVideoCards121(list,rows,current,token);}catch{if(current()&&n===seq)note.textContent='Your private video gallery could not be checked. Refresh to try again.';}}
   void load();
  }
