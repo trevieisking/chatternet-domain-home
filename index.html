@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-+s+FawMQjdmXnvE6+oKxMU1shtEZWDzQt9imeYI8KJA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qulkUsyuWiVyJI032xFcgF5vIrBOGTPWy8rL7A6lsAk='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -4634,6 +4634,55 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
     finally{markerBusy=false;if(still()&&button.isConnected)button.disabled=false;}
    });card.append(button);
   }
+  function bulkReceiptAction174(fullRows,displayed,markerRows,output){
+   const targets=displayed.filter(x=>markerRows.some(m=>m.id===x.id&&!m.read));
+   if(!targets.length||targets.length>40||new Set(targets.map(x=>x.id)).size!==targets.length)return;
+   const feedback=node('p');feedback.setAttribute('role','status');
+   const button=action('Mark displayed receipts read',async()=>{
+    if(!still()||markerBusy||parityDialog||!button.isConnected)return;
+    markerBusy=true;button.disabled=true;
+    const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+    const check=async(expected,live)=>{if(!live())throw Error();const now=await reportStatus(fullRows);if(!live()||!equal(now,expected))throw Error();return now;};
+    try{
+     await check(markerRows,still);if(!still())return;
+     parityOverlay('Mark displayed report receipts read',still,({body,foot,live,close})=>{
+      body.append(node('p','Mark '+targets.length+' displayed unread report receipt'+(targets.length===1?'':'s')+' as read for you only. Receipts outside this displayed list, other accounts, Inbox conversations and reports themselves stay unchanged. Nothing is sent or deleted.'));
+      body.append(node('p','Each receipt is checked and updated separately. If access or the list changes, remaining updates stop; completed read markers are not undone.'));
+      const status=node('p','No receipts changed yet.');status.setAttribute('role','status');body.append(status);
+      const originalCancel=foot.querySelector('button');let busy=false,stopped=false,done=false;
+      const confirm=postButton('Mark displayed receipts read',async()=>{
+       if(!live()||busy||done||markerBusy)return;busy=true;markerBusy=true;done=true;confirm.disabled=true;
+       let verified=0,expected=markerRows,uncertain=false,reason='';originalCancel.textContent='Stop after current check';originalCancel.onclick=()=>{stopped=true;originalCancel.disabled=true;status.textContent='Stopping after the current check. Any already sent update may finish.';};
+       feedback.textContent='A receipt-read action is in progress. If interrupted, refresh activity to check current read status.';
+       try{
+        for(const row of targets){
+         if(!live()||stopped){reason='Stopped at your request.';break;}
+         await check(expected,()=>live()&&!stopped);if(!live()||stopped){reason='Stopped at your request.';break;}
+         const m=expected.find(x=>x.id===row.id);if(!m||m.read)throw Error();
+         const command={reportId:row.id,expectedRevision:m.revision,read:true,requestId:crypto.randomUUID(),confirmed:true};
+         const after=expected.map(x=>x.id===m.id?{...x,read:true,revision:m.revision+1}:x);
+         status.textContent=verified+' of '+targets.length+' confirmed read. Checking the next receipt…';
+         let acknowledged=false;
+         try{const r=await api('report-marker-set',command,token);acknowledged=r?.ok===true&&gdExact112(r.data,['id','read','revision'])&&r.data.id===m.id&&r.data.read===true&&r.data.revision===m.revision+1;}catch{}
+         if(!live())return;
+         try{await check(after,live);if(!live())return;verified++;expected=after;}
+         catch{uncertain=true;reason='The last update or current list could not be confirmed.';break;}
+         if(!acknowledged){reason='The latest read status was verified, but the reply was interrupted.';break;}
+         if(stopped){reason='Stopped at your request.';break;}
+        }
+       }catch{reason=stopped?'Stopped at your request.':'Current receipts or read status changed; no further updates were sent.';}
+       finally{busy=false;markerBusy=false;}
+       if(!live())return;
+       const complete=verified===targets.length&&!uncertain;
+       if(complete){close();if(still())void loadNotifications(mode,receiptId,unreadOnly);return;}
+       const msg=verified+' of '+targets.length+' displayed receipts confirmed read. '+(reason||'No further updates were sent.')+(uncertain?' A sent update may have completed.':'')+' Refresh activity before trying again.';
+       status.textContent=msg;feedback.textContent=msg;originalCancel.disabled=false;originalCancel.textContent='Close and refresh';originalCancel.onclick=()=>{close();if(still())void loadNotifications(mode,receiptId,unreadOnly);};
+      });foot.append(confirm);
+     });
+    }catch{if(still())feedback.textContent='Current receipt list or read status changed. Refresh activity before continuing.';}
+    finally{markerBusy=false;if(still()&&button.isConnected)button.disabled=false;}
+   });output.append(button,feedback);
+  }
   async function markersFor(rows,cards,verified=null){
    try{const fresh=verified??await reportStatus(rows);if(!still()||fresh.length!==rows.length||fresh.some((x,i)=>x.id!==rows[i].id))throw Error();for(const [row,c] of cards){const m=fresh.find(x=>x.id===row.id);if(!m)continue;let pending=null;const label=node('small',m.read?'Read':'Unread'),feedback=node('p');feedback.setAttribute('role','status');const toggle=action(m.read?'Mark unread':'Mark read',async()=>{if(!still()||markerBusy||toggle.disabled)return;markerBusy=true;toggle.disabled=true;const payload=pending??{reportId:row.id,expectedRevision:m.revision,read:!m.read,requestId:crypto.randomUUID(),confirmed:true};pending=payload;try{const r=await api('report-marker-set',payload,token);if(!still()||r?.ok!==true||r.data?.id!==row.id||r.data.read!==payload.read||r.data.revision!==m.revision+1)throw Error();const currentRows=await exact(loadReceipts),currentMarkers=await exact(readMarkers);if(!still()||!currentRows.some(x=>x.id===row.id)||!currentMarkers.some(x=>x.id===row.id&&x.revision===r.data.revision&&x.read===r.data.read))throw Error();pending=null;void loadNotifications(mode,receiptId,unreadOnly);}
      catch{if(still()){try{const rs=await exact(loadReceipts),ms=await exact(readMarkers),v=ms.find(x=>x.id===row.id);if(!still()||!rs.some(x=>x.id===row.id)||!v)throw Error();if(v.revision!==m.revision||v.read!==m.read){pending=null;void loadNotifications(mode,receiptId,unreadOnly);}else{feedback.textContent='Read status change not confirmed. Refresh activity or retry the exact action.';toggle.textContent='Retry exact read status change';toggle.disabled=false;}}catch{if(still()){const panel=c.parentElement;panel?.replaceChildren(node('p','Activity or the selected record is unavailable. Refresh to check current access.'));}}}}finally{markerBusy=false;}});c.append(label,toggle,feedback);}}
@@ -4656,7 +4705,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
      for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',row.subject||'Conversation'),node('small',row.read?'Read for you':'Unread for you'),action('Open conversation',()=>{updateNav('messages');history.pushState(null,'','#messages');void loadChat('thread',row.id,null,true,'',null,{kind:'notifications',unreadOnly,alertMode:mode});}));if(archived(row))c.append(node('small','Alert archived for you'));inboxReadAction153(row,base,c);alertArchiveAction155(saved,base,row,c,archived(row)?'restore':'archive');output.append(c);}
     }
     else {const fullRows=await exact(loadReceipts),rows=fullRows.slice(0,40),cards=[],statuses=await reportStatus(fullRows);if(!still())return;if(mode==='receipt'){const row=rows.find(x=>x.id===receiptId);if(!row)throw Error('Unavailable');note.textContent='Current private receipt. No other report or post is opened.';const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),node('p','Issue date: '+row.issueDate),clockNode116('small',row.submittedAt,'Received '),node('p',row.note||'No additional notes.'),node('small','Receipt: '+row.id));cards.push([row,c]);output.append(c,action('Back to report receipts',()=>loadNotifications('receipts',null,unreadOnly)));}
-     else {note.textContent=rows.length?'Showing the first 40 available receipts. Notes open only when you select a receipt.':'No receipts available.';const visible=unreadOnly?rows.filter(x=>statuses.some(m=>m.id===x.id&&!m.read)):rows;output.append(notificationFilter103('receipts',unreadOnly,still));if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread receipts in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),clockNode116('small',row.submittedAt,'Received '),action('View receipt',()=>loadNotifications('receipt',row.id,unreadOnly)));cards.push([row,c]);output.append(c);}}await markersFor(fullRows,cards,statuses);}
+     else {note.textContent=rows.length?'Showing the first 40 available receipts. Notes open only when you select a receipt.':'No receipts available.';const visible=unreadOnly?rows.filter(x=>statuses.some(m=>m.id===x.id&&!m.read)):rows;output.append(notificationFilter103('receipts',unreadOnly,still));bulkReceiptAction174(fullRows,visible,statuses,output);if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread receipts in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),clockNode116('small',row.submittedAt,'Received '),action('View receipt',()=>loadNotifications('receipt',row.id,unreadOnly)));cards.push([row,c]);output.append(c);}}await markersFor(fullRows,cards,statuses);}
    }catch{if(still()){output.replaceChildren();note.textContent='Activity or the selected record is unavailable. Refresh to check current access.';output.append(note);}}
    return;
   }
