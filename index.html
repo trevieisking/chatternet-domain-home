@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-xah15fbezdffDcZkBnYjkkfEcpKhkS58m7rKySvANAo='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-2LiINZ4VxsStCq19H+r+IKLlMNoO10kRqJ+Bc+bIAm4='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2841,7 +2841,7 @@ async function prepare(file){
    'access-audio':['Edit Read Aloud speed',()=>void openReadSpeed145(still,token)],
    'access-appearance':['Edit text size and contrast',()=>openConnected('#ct-reading-settings','Edit reading settings')],
    'data-activity':['Review my activity',()=>{const c=document.getElementById('ct-own-activity156');if(!c)return;c.scrollIntoView({block:'start'});c.querySelector('button')?.click();}],
-   'data-export':['Profile download',()=>document.getElementById('ct-profile-privacy')?.scrollIntoView({block:'start'})],
+   'data-export':['Review private downloads',()=>{document.getElementById('ct-preference-export162')?.scrollIntoView({block:'start'});}],
    'extras-groups':['Open Groups',()=>openSection('groups')],
    'extras-market':['Open Market',()=>openSection('market')]
   };
@@ -4120,6 +4120,40 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   select(first);collectionLocator=null;
  }
 
+ // Download only verified current account preferences; never include other actors, storage locators or opaque post IDs.
+ async function preferenceExportSnapshot162(token,current){
+  const gate=async()=>{const r=await api('status',{},token);if(!current()||r?.ok!==true||r.expires_at*1000!==expires)throw Error('Access changed');};
+  await gate();
+  const [reading,clock,speed]=await Promise.all([readAccessibility(token),readClock116(token,current),readSpeedGet145(token,current)]);if(!current())throw Error('Access changed');
+  const [reaction,inbox,quiet]=await Promise.all([readReaction117(token,current),readInboxAlert118(token,current),readQuiet146(token,current)]);if(!current())throw Error('Access changed');
+  const [feed,hidden,muted]=await Promise.all([readFeedDefault147(token,current),readFeedHidden144(token,current),readMutedPhrases161(token,current)]);if(!current())throw Error('Access changed');
+  const all=[clock,speed,reaction,inbox,quiet,feed,hidden,muted];if(!gdUuid112(clock.ownerId)||!all.every(x=>x.ownerId===clock.ownerId))throw Error('Current account could not be verified');
+  await gate();return {reading,clock,speed,reaction,inbox,quiet,feed,hidden,muted};
+ }
+ function preferenceExportPayload162(x,includeMuted,now=new Date()){
+  return {format:'chatternet-private-preferences',version:1,exportedAt:now.toISOString(),preferences:{reading:{textSizePercent:x.reading.font,highContrast:x.reading.contrast,reducedMotion:x.reading.motion},timeFormat:x.clock.clock+'-hour',readAloudSpeed:Number(x.speed.speed),showReactionTotals:x.reaction.showTotals,showInboxAlertSummary:x.inbox.showAlerts,quietHours:{enabled:x.quiet.enabled,startLocal:quietTime146(x.quiet.startMinute),endLocal:quietTime146(x.quiet.endMinute),deviceLocalTime:true},startingFeed:x.feed.tag,hiddenFeedPostCount:x.hidden.hidden.length,mutedPhraseCount:x.muted.phrases.length,...(includeMuted?{mutedPhrases:[...x.muted.phrases]}:{})},mutedPhrasesIncluded:includeMuted,rawReferencesIncluded:false};
+ }
+ function preferenceExportSettings162(host,still,token){
+  const card=node('section');card.id='ct-preference-export162';card.className='member-card';card.setAttribute('aria-label','Download private preferences');const report=node('p','');report.setAttribute('role','status');
+  card.append(node('h3','Download my preferences'),node('p','Save a private JSON copy of your verified reading, date/time, alert, reaction and Feed preferences. Hidden post references, account IDs, stored media, other people’s data and credentials are never included. Your profile details and optional answers have separate download controls.'));
+  const open=postButton('Download preferences',()=>prepare());card.append(open,ctHomeLink('Open profile details and answers','profile'),report);host.append(card);
+  const current=()=>still()&&active()&&!document.hidden&&grant===token&&card.isConnected;
+  function prepare(){if(!current()||parityDialog)return;
+   parityOverlay('Download private preferences',current,({body,foot,live,close})=>{
+    body.append(node('p','We will verify all nine connected current-account preference reads twice before creating the file. No preference or post is changed. The file is stored on your device; keep it private.'));
+    const include=parityField(body,'Include the actual muted words and phrases (optional)','checkbox');include.checked=false;
+    body.append(node('p','If left unchecked, the file contains only the number of muted phrases. Opaque hidden-post IDs are excluded even when checked.'));
+    const note=node('p');note.setAttribute('role','status');foot.append(note);let busy=false;
+    const go=postButton('Verify and download',async()=>{if(!live()||busy)return;busy=true;go.disabled=include.disabled=true;const withWords=include.checked;note.textContent='Checking your current preferences…';
+     try{const first=await preferenceExportSnapshot162(token,live);if(!live())return;const second=await preferenceExportSnapshot162(token,live);if(!live()||JSON.stringify(first)!==JSON.stringify(second))throw Error('Preferences changed during the check');
+      const data=preferenceExportPayload162(second,withWords);if(!live())return;const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+      try{if(!live())throw Error('Access changed');const a=node('a');a.href=url;a.download='chatternet-private-preferences.json';document.body.append(a);a.click();a.remove();close();if(current()){report.textContent='Your verified private preferences were downloaded.';open.focus({preventScroll:true});}}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+     }catch{if(live()){note.textContent='Could not verify a consistent current-account snapshot. Nothing was downloaded. Retry or close.';go.disabled=include.disabled=false;}}finally{busy=false;}
+    });foot.append(go);
+   });
+  }
+ }
+
  let privateSettingsView=null;
  function clearPrivateSettings(){privateSettingsView=null;closeAccessibility();}
  async function loadPrivateSettings(){
@@ -4130,7 +4164,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const accountCard=node('section');accountCard.id='ct-account-access';accountCard.className='member-card';accountCard.append(node('h3','Account access'),node('p','Existing Stream Bandit account · Registration closed'));
   const access=node('p','Checking current account…');access.setAttribute('role','status');accountCard.append(access,postButton('Sign out of this account',()=>{if(still())out.click();}));memberOutput.append(accountCard);
   const privacy=node('section');privacy.id='ct-profile-privacy';privacy.className='member-card';privacy.append(node('h3','Profile and privacy'),node('p','These settings control your Chatternet profile only. They do not change your Stream Bandit profile, subscriptions or sign-in.'));
-  const info=node('p','Checking current profile privacy…');info.setAttribute('role','status');const edit=postButton('Edit profile and privacy',open),download=postButton('Download profile details',exportProfile);edit.disabled=download.disabled=true;const downloadStatus=node('p');downloadStatus.setAttribute('role','status');privacy.append(info,edit,download,node('p','Download your own saved Chatternet name, about text, current visibility, and optional private town or city and interests. Selected member identities, separate profile answers, Stream Bandit data and account credentials are not included.'),downloadStatus);const link=node('a','Open my profile');link.href='#profile';privacy.append(link);memberOutput.append(privacy);const reading=node('section');reading.id='ct-reading-settings';reading.className='member-card';memberOutput.append(reading);accessibilitySettings(reading,still,token);readSpeedSettings145(reading,still,token);clockSettings116(reading,still,token);reactionSettings117(reading,still,token);inboxAlertSettings118(memberOutput,still,token);quietSettings146(memberOutput,still,token);feedDefaultSettings147(memberOutput,still,token);mutedPhraseSettings161(memberOutput,still,token);const hiding=node('section');hiding.className='member-card';hiding.append(node('h3','Feed preferences'),node('p','Hidden Feed posts are saved privately to your account. Restore them in Feed.'),postButton('Manage hidden Feed posts',()=>{if(still())navigateSection96('feed');}));memberOutput.append(hiding);const records=node('section');records.className='member-card';memberOutput.append(records);ownPrivacyInventory(records,still,token);
+  const info=node('p','Checking current profile privacy…');info.setAttribute('role','status');const edit=postButton('Edit profile and privacy',open),download=postButton('Download profile details',exportProfile);edit.disabled=download.disabled=true;const downloadStatus=node('p');downloadStatus.setAttribute('role','status');privacy.append(info,edit,download,node('p','Download your own saved Chatternet name, about text, current visibility, and optional private town or city and interests. Selected member identities, separate profile answers, Stream Bandit data and account credentials are not included.'),downloadStatus);const link=node('a','Open my profile');link.href='#profile';privacy.append(link);memberOutput.append(privacy);const reading=node('section');reading.id='ct-reading-settings';reading.className='member-card';memberOutput.append(reading);accessibilitySettings(reading,still,token);readSpeedSettings145(reading,still,token);clockSettings116(reading,still,token);reactionSettings117(reading,still,token);inboxAlertSettings118(memberOutput,still,token);quietSettings146(memberOutput,still,token);feedDefaultSettings147(memberOutput,still,token);mutedPhraseSettings161(memberOutput,still,token);preferenceExportSettings162(memberOutput,still,token);const hiding=node('section');hiding.className='member-card';hiding.append(node('h3','Feed preferences'),node('p','Hidden Feed posts are saved privately to your account. Restore them in Feed.'),postButton('Manage hidden Feed posts',()=>{if(still())navigateSection96('feed');}));memberOutput.append(hiding);const records=node('section');records.className='member-card';memberOutput.append(records);ownPrivacyInventory(records,still,token);
   const audiences={owner:'Only me',selected:'Selected members',community:'Admitted community members'};
   const valid=p=>p&&groupIdOK(p.id)&&typeof p.name==='string'&&typeof p.about==='string'&&Object.hasOwn(audiences,p.audience)&&Number.isSafeInteger(p.revision)&&p.revision>=1&&Array.isArray(p.selected)&&p.selected.length<=50&&p.selected.every(groupIdOK)&&!p.selected.includes(p.id)&&new Set(p.selected).size===p.selected.length;
   async function verified(){const gate=await api('profile-check',{},token);if(!still()||gate?.ok!==true||gate.enabled!==true)throw Error('Unavailable');const r=await api('profile-own',{},token);if(!still()||r?.ok!==true||!valid(r.data))throw Error('Unavailable');return r.data;}
