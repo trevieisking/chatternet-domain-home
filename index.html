@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5NaTPFylwzAG7epjYMN5FYYKieyfsNE2HSz+csmVhsA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-De1Bcs4BbC2rmYTlh8j3EjKZjL97wU3qDkhs+PR+ea8='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2686,14 +2686,34 @@ async function prepare(file){
  }
  function ownPrivacyInventory(card,still,token){
   const keys={profileRecords:'Profile records',profileArtworkRecords:'Profile artwork records',readingPreferenceRecords:'Reading preference records',personalPosts:'Personal posts',privatePostPhotoRecords:'Private post photo records',ownedGroups:'Owned groups',membershipRecords:'Group membership records',authoredGroupPosts:'Group posts you authored',authoredGroupComments:'Group comments you authored',authoredMessages:'Messages you authored (count only)',ownBlogs:'Own blog records',ownPolls:'Own poll definitions',ownQuizzes:'Own quiz definitions',ownContactReceipts:'Own contact receipts',ownReportReceipts:'Own report receipts',sellerDrafts:'Seller setup drafts',listingDrafts:'Listing drafts',savedPrivatePosts:'Saved private posts',savedGroupPosts:'Saved group posts'};
-  const status=node('p'),out=node('div'),check=postButton('Review my account records',load),locked=postButton('Close account',()=>{});status.setAttribute('role','status');locked.disabled=true;card.append(node('h3','My account records'),node('p','Review counts of your own Chatternet records, including retained drafts. Where records use admission periods, only the current period is included. Saved post counts include only current accessible bookmarks. If not verified, open Saved private posts or a group first, then check again. These are not a full data export or deletion list.'),check,status,out,locked,node('p','Account closure remains unavailable until shared account, retention, provider and other dependencies are verified. This check never deletes or requests closure.'));
+  const status=node('p'),out=node('div'),activity=postButton('Review my activity',()=>load('activity')),check=postButton('Review my account records',()=>load('all')),locked=postButton('Close account',()=>{});
+  card.id='ct-own-activity156';status.setAttribute('role','status');out.setAttribute('aria-label','Current account record results');locked.disabled=true;
+  card.append(node('h3','Your activity and saved items'),node('p','Review your own activity and saved records from the current account. Counts can include retained records or drafts; count-only group comments are not a feed of other people’s posts.'),activity,check,status,out,locked,node('p','Account closure remains unavailable until shared account, retention, provider and other dependencies are verified. This check never deletes or requests closure.'));
   let generation=0;
-  async function load(){
-   if(!still()||check.disabled)return;const n=++generation;out.replaceChildren();status.textContent='Checking your current account records…';check.disabled=true;
-   const current=()=>still()&&generation===n&&card.isConnected;
-   try{const r=await api('privacy-bookmark-inventory',{},token);if(!current())return;const x=r?.data;if(r?.ok!==true||!x||Object.keys(x).length!==Object.keys(keys).length||Object.keys(keys).some(k=>!Object.hasOwn(x,k)||(['savedPrivatePosts','savedGroupPosts'].includes(k)?x[k]!==null&&(!Number.isSafeInteger(x[k])||x[k]<0||x[k]>(k==='savedPrivatePosts'?50:3000)):!Number.isSafeInteger(x[k])||x[k]<0))||x.profileRecords>1||x.profileArtworkRecords>2||x.readingPreferenceRecords>1||x.sellerDrafts>1)throw Error();const list=node('ul');for(const k of Object.keys(keys))list.append(node('li',keys[k]+': '+(x[k]===null?'Not verified in this session':x[k])));out.append(list);status.textContent='Current account records checked. No account change made.';setTimeout(()=>{if(current()){out.replaceChildren();status.textContent='Check again for current counts.';}},60000);}
-   catch{if(current())status.textContent='Account records could not be verified. No counts assumed.';}finally{if(current())check.disabled=false;}
+  const focus=(label,fn)=>postButton(label,()=>{if(still()&&card.isConnected)fn();});
+  function renderActivity(x){
+   const groups=[
+    {title:'My personal posts',keys:['personalPosts','privatePostPhotoRecords'],label:'Open my private posts',go:()=>{updateNav('feed');history.pushState(null,'','#feed');void loadWriter('personal',null,true);}},
+    {title:'My group activity',keys:['authoredGroupPosts','authoredGroupComments','ownedGroups','membershipRecords'],label:'Open groups',go:()=>navigateSection96('groups')},
+    {title:'My saved posts',keys:['savedPrivatePosts','savedGroupPosts'],label:'Open saved posts',go:()=>{updateNav('feed');history.pushState(null,'','#feed');loadSavedHub();}},
+    {title:'My blogs',keys:['ownBlogs'],label:'Open blogs',go:()=>navigateSection96('blogs')},
+    {title:'My polls and quizzes',keys:['ownPolls','ownQuizzes'],label:'Open polls',go:()=>navigateSection96('polls'),extra:()=>navigateSection96('quizzes')},
+    {title:'My messages',keys:['authoredMessages'],label:'Open Inbox',go:()=>navigateSection96('inbox')},
+    {title:'My report receipts',keys:['ownReportReceipts'],label:'Open reports',go:()=>navigateSection96('reports')}
+   ];
+   for(const g of groups){const tile=node('article');tile.className='member-card';tile.append(node('h4',g.title));const list=node('ul');for(const k of g.keys)list.append(node('li',keys[k]+': '+(x[k]===null?'Not verified in this session':x[k])));tile.append(list,focus(g.label,g.go));if(g.extra)tile.append(focus('Open quizzes',g.extra));out.append(tile);}
+   if(x.savedPrivatePosts===null||x.savedGroupPosts===null)out.append(node('p','Saved post counts are not verified in this session. Open saved posts or a joined group, then return to Settings and check again.'));
   }
+  async function load(mode){
+   if(!still()||check.disabled)return;const n=++generation;out.replaceChildren();status.textContent='Checking your current account records…';activity.disabled=check.disabled=true;
+   const current=()=>still()&&!document.hidden&&generation===n&&card.isConnected;
+   try{const r=await api('privacy-bookmark-inventory',{},token);if(!current())return;const x=r?.data;if(r?.ok!==true||!x||Object.keys(x).length!==Object.keys(keys).length||Object.keys(keys).some(k=>!Object.hasOwn(x,k)||(['savedPrivatePosts','savedGroupPosts'].includes(k)?x[k]!==null&&(!Number.isSafeInteger(x[k])||x[k]<0||x[k]>(k==='savedPrivatePosts'?50:3000)):!Number.isSafeInteger(x[k])||x[k]<0))||x.profileRecords>1||x.profileArtworkRecords>2||x.readingPreferenceRecords>1||x.sellerDrafts>1)throw Error();
+    const session=await api('status',{},token);if(!current()||session?.ok!==true||session.expires_at*1000!==expires)throw Error();
+    if(mode==='activity')renderActivity(x);else{const list=node('ul');for(const k of Object.keys(keys))list.append(node('li',keys[k]+': '+(x[k]===null?'Not verified in this session':x[k])));out.append(list);}
+    status.textContent='Current account records checked. No account change made.';setTimeout(()=>{if(current()){out.replaceChildren();status.textContent='Check again for current counts.';}},60000);}
+   catch{if(current()){out.replaceChildren();status.textContent='Account records could not be verified. No counts assumed.';}}finally{if(current())activity.disabled=check.disabled=false;}
+  }
+  card.dataset.activityReady156='true';
  }
  // Restored prototype controls; no sample accounts or borrowed data.
  const parityQuestions=[{"id": "name", "label": "Display name", "type": "name", "required": true}, {"id": "handle", "label": "Choose a username", "type": "handle", "required": true}, {"id": "profile", "label": "Who can open your profile?", "type": "profile", "required": true}, {"id": "posts", "label": "Default audience for new posts", "type": "posts", "required": true}, {"id": "rules", "label": "Agree to the sample community rules", "type": "check", "required": true}, {"id": "bio", "label": "A little about you", "type": "long", "required": false}, {"id": "town", "label": "Town or broad area", "type": "short", "required": false}, {"id": "interests", "label": "Your main interests", "type": "long", "required": false}, {"id": "languages", "label": "Languages you like to use", "type": "short", "required": false}, {"id": "hereFor", "label": "What brings you to Chatternet?", "type": "long", "required": false}, {"id": "music", "label": "Music you enjoy", "type": "short", "required": false}, {"id": "film", "label": "Favourite films or shows", "type": "short", "required": false}, {"id": "books", "label": "What you like to read", "type": "short", "required": false}, {"id": "games", "label": "Games you enjoy", "type": "short", "required": false}, {"id": "sports", "label": "Sports or outdoor activities", "type": "short", "required": false}, {"id": "crafts", "label": "Creative projects or hobbies", "type": "short", "required": false}, {"id": "food", "label": "Favourite food or cooking interests", "type": "short", "required": false}, {"id": "skill", "label": "A skill you’re learning", "type": "short", "required": false}, {"id": "communities", "label": "Communities you’d like to find", "type": "short", "required": false}, {"id": "starter", "label": "A conversation starter", "type": "long", "required": false}];
@@ -2774,7 +2794,7 @@ async function prepare(file){
    'notify-activity':['Open notifications',()=>openSection('notifications')],
    'access-audio':['Reading preferences',()=>document.getElementById('ct-reading-settings')?.scrollIntoView({block:'start'})],
    'access-appearance':['Reading preferences',()=>document.getElementById('ct-reading-settings')?.scrollIntoView({block:'start'})],
-   'data-activity':['Open Feed',()=>openSection('feed')],
+   'data-activity':['Review my activity',()=>{const c=document.getElementById('ct-own-activity156');if(!c)return;c.scrollIntoView({block:'start'});c.querySelector('button')?.click();}],
    'data-export':['Profile download',()=>document.getElementById('ct-profile-privacy')?.scrollIntoView({block:'start'})],
    'extras-groups':['Open Groups',()=>openSection('groups')],
    'extras-market':['Open Market',()=>openSection('market')]
