@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-AIsQ84EEEojQglKpvwd2wN0te3Zp4w/jIe8DfaCN4lw='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Jfw3sW4gB3nJ8sU+O1qsTU/n2MpZDCvxrBqDH67O/cQ='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3884,9 +3884,9 @@ function videoPlaylistResult127(input,x,owner){
 }
 
 return {refKey127,validRef127,sameRef127,validPlaylists127,samePlaylists127,validSources127,snapshot127,rowForRef127,videoPlaylistResult127};})();
- function videoPlaylistsPanel127(host,still,token){
+ function videoPlaylistsPanel127(host,still,token,locator166=null){
   const T=videoPlaylistTools127,box=node('section');box.className='member-card';box.setAttribute('aria-label','My private video playlists');
-  const status=node('p','Checking your private video playlists…');status.setAttribute('role','status');const list=node('div'),queue=node('section');queue.setAttribute('aria-label','Opened private video playlist');queue.hidden=true;let owner=null,saved=null,seq=0,openId=null,index=0;
+  const status=node('p','Checking your private video playlists…');status.setAttribute('role','status');const list=node('div'),queue=node('section');queue.setAttribute('aria-label','Opened private video playlist');queue.hidden=true;let owner=null,saved=null,seq=0,openId=null,index=0;let locate166=locator166,located166=null;
   const current=()=>still()&&token===grant&&!document.hidden&&box.isConnected;
   const create=postButton('Create video playlist',()=>void edit(null));const refreshButton=postButton('Refresh video playlists',()=>void refresh());create.disabled=true;
   box.append(node('h4','Video playlists'),node('p','Create a private playback order using your saved gallery videos and external YouTube/Vimeo references. Collections are unchanged. Choose each video explicitly; no automatic provider contact or playback.'),create,refreshButton,status,list,queue);host.append(box);
@@ -3896,10 +3896,10 @@ return {refKey127,validRef127,sameRef127,validPlaylists127,samePlaylists127,vali
   async function read(){const x=await api('private-video-playlists-read',{},token);if(!current()||x?.ok!==true||!T.videoPlaylistResult127({action:'private-video-playlists-read'},x.data,owner??x.data?.ownerId))throw Error();owner=x.data.ownerId;return x.data;}
   const activePlaylist=()=>saved?.playlists.find(x=>x.id===openId);
   function closeQueue(){closeSavedVideo121();openId=null;index=0;queue.hidden=true;queue.replaceChildren();list.hidden=false;}
-  function render(){if(!current())return;list.replaceChildren();create.disabled=!saved||saved.playlists.length>=8;status.textContent=!saved?'Checking your private video playlists…':saved.playlists.length?'Your saved private video playlists.':'No private video playlists saved yet.';if(!saved)return;
-   for(const p of saved.playlists){const card=node('article');card.className='member-card';const count=p.items.filter(r=>T.rowForRef127(saved.sources,r)).length;card.append(node('h5',p.title),node('p',p.description||'No description'),node('small',count+' available of '+p.items.length+' videos · Only me'),postButton('Open video playlist',()=>void open(p.id)),postButton('Edit video playlist',()=>void edit(p.id)),postButton('Remove video playlist',()=>void edit(p.id,true)));list.append(card);}
+  function render(){if(!current())return;located166=null;list.replaceChildren();create.disabled=!saved||saved.playlists.length>=8;status.textContent=!saved?'Checking your private video playlists…':saved.playlists.length?'Your saved private video playlists.':'No private video playlists saved yet.';if(!saved)return;
+   for(const p of saved.playlists){const card=node('article');card.className='member-card';const count=p.items.filter(r=>T.rowForRef127(saved.sources,r)).length;card.append(node('h5',p.title),node('p',p.description||'No description'),node('small',count+' available of '+p.items.length+' videos · Only me'),postButton('Open video playlist',()=>void open(p.id)),postButton('Edit video playlist',()=>void edit(p.id)),postButton('Remove video playlist',()=>void edit(p.id,true)));list.append(card);if(locate166&&p.id===locate166.row.id)located166=card;}
   }
-  async function refresh(message=null){if(!current())return;const n=++seq;closeQueue();saved=null;render();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();if(message)status.textContent=message;}catch{if(current()&&n===seq)status.textContent='Could not verify your private playlists. Refresh to try again.';}}
+  async function refresh(message=null){if(!current())return;const n=++seq;closeQueue();saved=null;render();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();if(locate166){const target=locate166;locate166=null;const exact=saved.ownerId===target.ownerId&&saved.revision===target.revision&&saved.playlists.some(p=>p.id===target.row.id&&JSON.stringify(p)===JSON.stringify(target.row));if(exact&&located166?.isConnected&&current()){const h=located166.querySelector('h5');h.tabIndex=-1;h.focus({preventScroll:true});located166.scrollIntoView({block:'start'});status.textContent='Playlist search result located. Open the playlist to choose a video.';}else status.textContent='This private playlist search result changed or is unavailable. Review the current list.';located166=null;}else if(message)status.textContent=message;}catch{if(current()&&n===seq)status.textContent='Could not verify your private playlists. Refresh to try again.';}}
   async function open(id){if(!current()||!saved||parityDialog)return;const n=++seq;closeQueue();try{const r=await read();if(!current()||n!==seq)return;saved=r;render();const p=r.playlists.find(x=>x.id===id);if(!p)throw Error();openId=id;index=0;list.hidden=true;queue.hidden=false;renderQueue();}
    catch{if(current()&&n===seq)status.textContent='That private playlist is unavailable. Refresh to check again.';}}
   function renderQueue(){if(!current()||!openId||queue.hidden)return;closeSavedVideo121();const p=activePlaylist();if(!p){closeQueue();return;}queue.replaceChildren(node('h4',p.title),node('p',p.description||'No description'),node('p','This is your saved order. Choose a title, then open that verified source.'),postButton('Back to video playlists',()=>{seq++;closeQueue();}));
@@ -4034,7 +4034,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
  function loadOwnVideos121(host,still,token,onVideoChange=null,locator165=null){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','My saved gallery videos');const note=node('p','Checking your private video gallery…');note.setAttribute('role','status');const list=node('div');let seq=0;
   const current=()=>still()&&box.isConnected&&token===grant&&!document.hidden;
-  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references and provider players are below. Mux uploads remain separate.'),refresh,note,list);host.append(box);videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token,locator165?.kind==='external'?locator165:null);videoPlaylistsPanel127(box,current,token);directVideoPanel128(box,current,token,locator165?.kind==='direct'?locator165:null);
+  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references and provider players are below. Mux uploads remain separate.'),refresh,note,list);host.append(box);videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token,locator165?.kind==='external'?locator165:null);videoPlaylistsPanel127(box,current,token,locator165?.kind==='playlist'?locator165:null);directVideoPanel128(box,current,token,locator165?.kind==='direct'?locator165:null);
   async function load(){if(!current())return;closeSavedVideo121();const n=++seq;list.replaceChildren();note.textContent='Checking your private video gallery…';try{const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;note.textContent=rows.length?'Only you can see these saved videos.':'No verified direct gallery videos found.';paintVideoCards121(list,rows,current,token);}catch{if(current()&&n===seq)note.textContent='Your private video gallery could not be checked. Refresh to try again.';}}
   void load();
  }
@@ -4563,7 +4563,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
  let privateSearchView=null,privateSearchDialog=null;
  function closePrivateSearch(){if(privateSearchDialog){const d=privateSearchDialog;privateSearchDialog=null;if(d.open)d.close();d.remove();}}
  function clearPrivateSearch(){privateSearchView=null;closePrivateSearch();}
- const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links',savedVideoSources:'My saved Media video sources',musicCollections:'My music playlists and albums',marketListings:'My Market listing drafts'};
+ const searchKinds={all:'All connected content',feed:'Visible feed posts',groups:'Joined groups',blogs:'My blogs',polls:'My polls',quizzes:'My quizzes',privatePosts:'My private posts',mediaLinks:'My Music and video links',savedVideoSources:'My saved Media video sources',savedVideoPlaylists:'My saved Media video playlists',musicCollections:'My music playlists and albums',marketListings:'My Market listing drafts'};
  function searchPage(prompt=false){
   if(!active()){show();return;}
   clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view};privateSearchView=state;
@@ -4621,6 +4621,12 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
     if(found[0].data.ownerId!==found[1].data.ownerId)throw Error();
     for(const {k,data} of found)for(const x of data.links){const label=k==='external'?(x.provider==='youtube'?'YouTube':'Vimeo'):(x.kind==='hls'?'HLS M3U8':x.kind.toUpperCase());if(!match(x.title,x.description,label))continue;
      add(k==='external'?'My saved external video':'My saved direct video',x.id,x.title,[label,x.description].filter(Boolean).join(' · '),()=>{if(!valid())return;updateNav('media');if(location.hash!=='#videos')history.pushState(null,'','#videos');void loadPrivateMedia('videos',false,{kind:k,ownerId:data.ownerId,revision:data.revision,row:x});});}
+   });
+   await section('savedVideoPlaylists',async()=>{
+    const action='private-video-playlists-read',T=videoPlaylistTools127,a=await read(action,{}),b=await read(action,{});
+    if(!valid()||!T.videoPlaylistResult127({action},a,a?.ownerId)||!T.videoPlaylistResult127({action},b,a.ownerId)||JSON.stringify(a)!==JSON.stringify(b))throw Error();
+    for(const x of b.playlists){if(!match(x.title,x.description))continue;
+     add('My private video playlist',x.id,x.title,[x.items.length+' saved videos',x.description].filter(Boolean).join(' · '),()=>{if(!valid())return;updateNav('media');if(location.hash!=='#videos')history.pushState(null,'','#videos');void loadPrivateMedia('videos',false,{kind:'playlist',ownerId:b.ownerId,revision:b.revision,row:x});});}
    });
    await section('musicCollections',async()=>{
     const pages=[],seen=new Set();
