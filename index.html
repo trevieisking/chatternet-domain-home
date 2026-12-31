@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qulkUsyuWiVyJI032xFcgF5vIrBOGTPWy8rL7A6lsAk='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-sgoB+NXS4sGDPEb6g5sBhnSpP94QkKsN7iPyfMB/GjM='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1744,11 +1744,53 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
  }
 
  function blogTabs99(tab){return originalTabs98('Blog sections',[['blogs','Blogs','#blogs'],['vlogs','Vlogs','#vlogs']],tab);}
+ function vlogRefValid175(x){return gdExact112(x,['ownerId','blogId','blogRevision','revision','videoId','videoRevision','available'])&&gdUuid112(x.ownerId)&&gdUuid112(x.blogId)&&gdUuid112(x.blogRevision)&&(x.revision===null||gdUuid112(x.revision))&&(x.videoId===null?x.videoRevision===null&&!x.available:gdUuid112(x.videoId)&&typeof x.videoRevision==='string'&&/^[0-9a-f]{32}$/.test(x.videoRevision)&&x.revision!==null)&&typeof x.available==='boolean';}
+ function vlogCatalogue175(host,still,token){
+  const panel=node('section');panel.className='member-card';panel.setAttribute('aria-label','My private Vlogs');const list=node('div'),note=node('p','Checking your saved Vlogs…');note.setAttribute('role','status');let owner=null,seq=0;const current=()=>still()&&panel.isConnected&&!document.hidden&&grant===token;
+  const valid=x=>gdExact112(x,['ownerId','items'])&&gdUuid112(x.ownerId)&&(!owner||owner===x.ownerId)&&Array.isArray(x.items)&&x.items.length<=50&&new Set(x.items.map(i=>i?.blogId)).size===x.items.length&&x.items.every(i=>gdExact112(i,['blogId','blogRevision','title','revision','videoId','videoRevision','available'])&&gdUuid112(i.blogId)&&gdUuid112(i.blogRevision)&&blogTitle(i.title)&&gdUuid112(i.revision)&&gdUuid112(i.videoId)&&/^[0-9a-f]{32}$/.test(i.videoRevision)&&typeof i.available==='boolean');
+  async function read(){const r=await api('private-vlog-list',{},token);if(!current()||r?.ok!==true||!valid(r.data))throw Error();return r.data;}
+  async function load(){if(!current())return;const n=++seq;list.replaceChildren();note.textContent='Checking your saved Vlogs…';try{const p=await api('my-profile',{},token);if(!current()||n!==seq||p?.ok!==true||!gdUuid112(p.data?.id))throw Error();owner=p.data.id;const d=await read();if(!current()||n!==seq)return;note.textContent=d.items.length?d.items.length+' current private Vlog'+(d.items.length===1?'':'s')+'.':'No saved Vlogs yet. Open one of your private blogs and choose its existing gallery video.';
+   for(const v of d.items){const card=node('article');card.className='member-card';const entry=postButton('Read Vlog',async()=>{if(!current()||n!==seq||entry.disabled)return;entry.disabled=true;try{const latest=await read();if(!current()||n!==seq||!latest.items.some(x=>JSON.stringify(x)===JSON.stringify(v)))throw Error();const r=await api('community-blog-read',{blogId:v.blogId},token);if(!current()||n!==seq||r?.ok!==true||!validBlog(r.data?.blog,true)||r.data.blog.own!==true||r.data.blog.revision!==v.blogRevision||r.data.blog.id!==v.blogId)throw Error();updateNav('blogs');history.pushState(null,'','#private-blog='+v.blogId);void loadCommunityBlogs(0,true,v.blogId);}catch{if(current()&&n===seq){note.textContent='The selected Vlog changed. Refresh your Vlogs before opening it.';entry.disabled=false;}}});card.append(node('h3',v.title),node('p',v.available?'Only you · Saved gallery video':'Only you · Video unavailable; reopen the article to replace or remove its reference.'),entry);list.append(card);}
+  }catch{if(current()&&n===seq){list.replaceChildren();note.textContent='Your private Vlogs could not be verified. Refresh to try again.';}}}
+  panel.append(node('h3','My private Vlogs'),node('p','Only your private articles with an explicitly attached gallery video appear here. Nothing is uploaded or made public.'),postButton('Open my blogs',()=>{if(current()){updateNav('blogs');history.pushState(null,'','#blogs');void loadCommunityBlogs(0,true);}}),postButton('Refresh Vlogs',()=>void load()),note,list);host.append(panel);void load();
+ }
+ function blogVlogPanel175(host,b,still,token){
+  const panel=node('section');panel.className='member-card';panel.setAttribute('aria-label','Private Vlog video');const list=node('div'),note=node('p','Checking attached video…');note.setAttribute('role','status');let owner=null,saved=null,seq=0;
+  const current=()=>still()&&!document.hidden&&grant===token&&panel.isConnected;
+  async function read(){const r=await api('private-vlog-read',{blogId:b.id,blogRevision:b.revision},token);if(!current()||r?.ok!==true||!vlogRefValid175(r.data)||r.data.ownerId!==owner||r.data.blogId!==b.id||r.data.blogRevision!==b.revision)throw Error();return r.data;}
+  const same=(a,z)=>JSON.stringify(a)===JSON.stringify(z),editable=['draft','published'].includes(b.status);
+  async function load(){if(!current())return;closeSavedVideo121();const n=++seq;saved=null;manage.disabled=true;list.replaceChildren();note.textContent='Checking attached video…';try{const profile=await api('my-profile',{},token);if(!current()||n!==seq||profile?.ok!==true||!gdUuid112(profile.data?.id))throw Error();owner=profile.data.id;const d=await read();if(!current()||n!==seq)return;saved=d;manage.disabled=!editable;note.textContent=d.videoId===null?'No saved Vlog video attached.':d.available&&editable?'This article has a saved private gallery video.':'The attached video is unavailable or the article is archived.';
+    if(d.videoId&&editable&&d.available){const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;const row=rows.find(x=>x.id===d.videoId&&x.revision===d.videoRevision);if(!row){note.textContent='The attached video changed. Refresh or choose a replacement.';return;}const status=node('p');status.setAttribute('role','status');const open=postButton('Open Vlog video',()=>void openSavedVideo121(row,panel,open,status,()=>current()&&seq===n,token,async()=>{try{return current()&&seq===n&&same(await read(),d);}catch{return false;}}));list.append(node('p',row.caption||row.alt||'Private gallery video'),open,status);}
+   }catch{if(current()&&n===seq){saved=null;manage.disabled=true;list.replaceChildren();note.textContent='This article’s Vlog video or access could not be checked.';}}}
+  const manage=postButton('Manage private Vlog video',async()=>{if(!current()||!editable||!saved||parityDialog)return;closeSavedVideo121();manage.disabled=true;
+   try{const baseline=saved,d=await read(),rows=await fetchOwnVideoRows121(token,current);if(!current()||!same(d,baseline))throw Error();parityOverlay('Manage private Vlog video',current,({body,foot,live,close})=>{
+     body.append(node('p','Choose one existing private gallery video for this article. It does not copy the file, upload a video or grant viewing access. Removing the reference keeps your original video.'));
+     const label=node('label','Choose private video'),select=node('select');select.id='ct-vlog-video175';label.htmlFor=select.id;select.append(new Option('No video (remove reference)',''));
+     for(const row of rows)select.append(new Option((row.caption||row.alt||'Gallery video')+' · '+row.mime,row.id));
+     const old=rows.find(x=>x.id===d.videoId&&x.revision===d.videoRevision);
+     if(d.videoId&&!old)select.append(new Option('Previously attached video unavailable','stale'));
+     select.value=old?old.id:d.videoId?'stale':'';
+     const status=node('p');status.setAttribute('role','status');body.append(label,select,status);const save=postButton('Save private Vlog video',()=>void commit());let busy=false,pending=null;
+     const pick=()=>select.value==='stale'?null:select.value===''?{id:null,revision:null}:rows.find(x=>x.id===select.value);
+     const changed=()=>{const row=pick();return !!row&&(row.id!==d.videoId||row.revision!==d.videoRevision);};
+     const update=()=>{save.disabled=busy||!changed()&&!pending;};select.onchange=update;update();
+     async function commit(){if(!live()||busy||save.disabled)return;const row=pick();if(!pending&&!row)return;busy=true;select.disabled=save.disabled=true;
+      try{if(!pending){const fresh=await read(),currentRows=await fetchOwnVideoRows121(token,live);if(!live()||!same(fresh,d)||row.id!==null&&!currentRows.some(x=>sameVideoRow121(x,row)))throw Error();pending={blogId:b.id,blogRevision:b.revision,expectedRevision:d.revision,requestId:crypto.randomUUID(),videoId:row.id,videoRevision:row.revision};}
+       const r=await api('private-vlog-save',pending,token);if(!live()||r?.ok!==true||!vlogRefValid175(r.data)||r.data.ownerId!==owner||r.data.blogId!==b.id||r.data.blogRevision!==b.revision||r.data.revision===d.revision||r.data.videoId!==pending.videoId||r.data.videoRevision!==pending.videoRevision)throw Error();const actual=await read();if(!live()||!same(actual,r.data))throw Error();close();if(current())void load();
+      }catch{if(live()){status.textContent=pending?'Save not confirmed. Retry the same request or close and refresh.':'The article or video changed. Close and refresh to check.';save.textContent=pending?'Retry exact Vlog save':'Save private Vlog video';if(pending)save.disabled=false;}}finally{busy=false;if(live()&&pending)save.disabled=false;}
+     }foot.append(save);
+    });}
+   catch{if(current())note.textContent='This article or private gallery changed. Refresh before editing.';}
+   finally{if(current())manage.disabled=false;}
+  });manage.disabled=true;
+  const go=postButton('View my Vlogs',()=>{if(current()){updateNav('vlogs');history.pushState(null,'','#vlogs');loadVlogs99();}});
+  panel.append(node('h4','Private Vlog video'),node('p','Only you can open this article’s current saved video.'),manage,postButton('Refresh Vlog video',()=>void load()),go,note,list);host.append(panel);queueMicrotask(()=>void load());
+ }
  function loadVlogs99(){
   if(!active()||document.hidden)return;clearMember();memberArea.hidden=false;const token=grant,rev=revision,view=++viewGeneration,state={vlog:true};communityBlogView=state;
   const still=()=>active()&&!document.hidden&&grant===token&&revision===rev&&viewGeneration===view&&communityBlogView===state;
-  memberOutput.append(node('h2','Vlogs'),blogTabs99('vlogs'),node('p','Video stories and longer articles. Your saved vlog catalogue and article-to-video placement are not connected yet.'));
-  localVideoShelf98({token,still},'Vlogs');memberFeedback.textContent='';
+  memberOutput.append(node('h2','Vlogs'),blogTabs99('vlogs'),node('p','Video stories and longer articles. Open your private Vlogs, or preview a device video.'));
+  vlogCatalogue175(memberOutput,still,token);localVideoShelf98({token,still},'Vlogs');memberFeedback.textContent='';
  }
  function blogLocalAttachments99(shell,alive,isBusy){
   const pics=[],links=[];let preparing=false,change=()=>{};const pictureSet=node('fieldset'),linkSet=node('fieldset'),notice=node('p'),rows=node('div'),linkRows=node('div'),file=node('input');
@@ -1881,6 +1923,7 @@ html[data-ct-motion="true"] *,html[data-ct-motion="true"] *::before,html[data-ct
     if(blogId&&b.own){
      blogPicturesPanel171(c,b,still,token);
      blogLinksPanel170(c,b,still,token);
+     blogVlogPanel175(c,b,still,token);
      const exportNote=node('p');exportNote.setAttribute('role','status');const download=postButton('Download article',async()=>{if(!still()||download.disabled||communityBlogDialog)return;download.disabled=true;exportNote.textContent='Checking the saved article…';const exact=x=>validBlog(x,true)&&x.id===b.id&&x.revision===b.revision&&x.own===true&&x.title===b.title&&x.body===b.body&&x.audience===b.audience&&x.status===b.status&&x.createdAt===b.createdAt&&x.publishedAt===b.publishedAt;
       try{const r=await api('community-blog-read',{blogId:b.id},token);if(!still()||!c.isConnected||r?.ok!==true||!exact(r.data?.blog))throw Error();const again=await api('community-blog-read',{blogId:b.id},token);if(!still()||!c.isConnected||again?.ok!==true||!exact(again.data?.blog))throw Error();const gate=await api('status',{},token);if(!still()||!c.isConnected||gate?.ok!==true||gate.expires_at*1000!==expires)throw Error();const article=again.data.blog,contents=article.title+'\n\n'+article.body+'\n',url=URL.createObjectURL(new Blob([contents],{type:'text/plain;charset=utf-8'})),link=node('a');try{link.href=url;link.download='chatternet-blog.txt';link.click();exportNote.textContent='Article copy prepared. Nothing was published or shared.';}finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}}
       catch{if(still()&&c.isConnected)exportNote.textContent='The saved article or your access changed. No file was prepared. Reopen the article to try again.';}finally{if(still()&&c.isConnected)download.disabled=false;}
