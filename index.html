@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-l6SE9jPn68VjANRML55CTOliyso09mo0PuPFPJBFieU='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-g3Ijv6+xuZ+IDxZyAg3kyOOzmVWYXEbON0/0D7N0bBQ='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3986,6 +3986,40 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   if(!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error();return r.json();
  }
 
+ function validVideoPrivacy190(d,r){
+  return gdExact112(d,['ownerId','id','uploadRevision','revision','requestedAudience','requestedComments','requestedSharing','requestedEmbedding','actualAudience','actualComments','actualSharing','actualEmbedding'])&&gdUuid112(d.ownerId)&&d.id===r.id&&d.uploadRevision===r.revision&&(d.revision===null||gdUuid112(d.revision))&&['owner','subscribers','public'].includes(d.requestedAudience)&&[d.requestedComments,d.requestedSharing,d.requestedEmbedding].every(x=>typeof x==='boolean')&&(d.requestedAudience!=='owner'||!(d.requestedComments||d.requestedSharing||d.requestedEmbedding))&&(d.revision!==null||d.requestedAudience==='owner')&&d.actualAudience==='owner'&&d.actualComments===false&&d.actualSharing===false&&d.actualEmbedding===false;
+ }
+ const privacyAudience190={owner:'Only me',subscribers:'My subscribers',public:'Public'};
+ function paintVideoPrivacy190(status,d){status.textContent='Current access: Only me. Comments, sharing and embeds off. Requested for future eligible release: '+privacyAudience190[d.requestedAudience]+'; comments '+(d.requestedComments?'on':'off')+', sharing '+(d.requestedSharing?'on':'off')+', embeds '+(d.requestedEmbedding?'on':'off')+'.';}
+ function videoPrivacyCard190(card,r,still,token){
+  const status=node('p','Checking video privacy…');status.setAttribute('role','status');
+  const alive=()=>still()&&card.isConnected&&token===grant&&!document.hidden;
+  async function read(live){const x=await api('private-gallery-video-privacy-read190',{id:r.id,uploadRevision:r.revision},token);if(!live()||x?.ok!==true||!validVideoPrivacy190(x.data,r))throw Error();return x.data;}
+  const b=postButton('Privacy',()=>{if(!alive()||parityDialog)return;
+   parityOverlay('Video privacy',alive,({body,foot,live,close})=>{
+    body.append(node('p',r.caption||r.alt||'Video'),node('p','This video remains private (Only me). These choices are saved for an eligible future release; subscribers, comments, sharing and embed access are not granted by saving. Changing or archiving the upload invalidates these choices.'));
+    const audience=parityField(body,'Requested audience','text',[['owner','Only me'],['subscribers','My subscribers'],['public','Public']],'owner');
+    const comments=parityField(body,'Allow comments after eligible release','checkbox'),sharing=parityField(body,'Allow share links after eligible release','checkbox'),embedding=parityField(body,'Allow embedded player after eligible release','checkbox');
+    const confirm=parityField(body,'Confirm save of requested privacy settings only','checkbox');
+    const note=node('p','Checking current video…');note.setAttribute('role','status');foot.append(note);
+    let last=null,busy=false,request=null;
+    const controls=[audience,comments,sharing,embedding,confirm];
+    const sync=()=>{const allowed=!!last&&!busy,privateOnly=audience.value==='owner';if(privateOnly)comments.checked=sharing.checked=embedding.checked=false;audience.disabled=confirm.disabled=!allowed;for(const c of [comments,sharing,embedding])c.disabled=!allowed||privateOnly;save.disabled=!allowed||!confirm.checked;};
+    const save=postButton('Save privacy settings',async()=>{
+     if(!live()||save.disabled||!last||!confirm.checked||busy)return;
+     const body={id:r.id,uploadRevision:r.revision,expected:last.revision,audience:audience.value,comments:comments.checked,sharing:sharing.checked,embedding:embedding.checked,confirmed:true};
+     const key=JSON.stringify(body);if(request?.key!==key)request={key,id:crypto.randomUUID()};
+     busy=true;sync();note.textContent='Saving requested privacy…';
+     try{const result=await api('private-gallery-video-privacy-save190',{...body,requestId:request.id},token);if(!live()||result?.ok!==true||!validVideoPrivacy190(result.data,r)||result.data.ownerId!==last.ownerId||result.data.revision===null||result.data.revision===last.revision||result.data.requestedAudience!==body.audience||result.data.requestedComments!==body.comments||result.data.requestedSharing!==body.sharing||result.data.requestedEmbedding!==body.embedding)throw Error();const checked=await read(live);if(!live()||JSON.stringify(checked)!==JSON.stringify(result.data))throw Error();paintVideoPrivacy190(status,checked);close();}
+     catch{if(live())note.textContent='Could not confirm the save. Retry the same choices or close and reopen to check the saved state.';}finally{if(live()){busy=false;sync();}}
+    });foot.append(save);for(const c of controls)c.onchange=()=>{sync();};sync();
+    void(async()=>{try{const d=await read(live);if(!live())return;last=d;audience.value=d.requestedAudience;comments.checked=d.requestedComments;sharing.checked=d.requestedSharing;embedding.checked=d.requestedEmbedding;note.textContent='Current access is Only me. Choose future preferences.';sync();}catch{if(live())note.textContent='This upload or your access changed. Close and refresh before editing.';}})();
+   });
+  });
+  card.append(b,status);
+  queueMicrotask(()=>{if(!alive())return;void read(alive).then(d=>{if(alive())paintVideoPrivacy190(status,d);}).catch(()=>{if(alive())status.textContent='Current privacy settings could not be checked. Refresh or open Privacy to try again.';});});
+ }
+
  function videoUploadPanel123(host,still,token,afterSave){
   const section=node('section');section.className='member-card';section.setAttribute('aria-label','Private video uploads');
   const status=node('p','Checking your private video uploads…');status.setAttribute('role','status');
@@ -4008,7 +4042,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
     else card.append(postButton('Check pending upload',()=>void resume(p,card)),postButton('Withdraw pending upload',()=>confirmPending(p,'withdraw')));
     entries.append(card);
    }
-   for(const r of rows){const row=node('article');row.className='member-card';row.append(node('h5',r.caption||r.alt||'Video'),node('p',r.state==='active'?'Saved privately · In gallery':'Archived · Private file retained'),postButton('Edit video',()=>manage(r,'edit')),postButton(r.state==='active'?'Archive video':'Restore video',()=>manage(r,r.state==='active'?'archive':'restore')));entries.append(row);}
+   for(const r of rows){const row=node('article');row.className='member-card';row.append(node('h5',r.caption||r.alt||'Video'),node('p',r.state==='active'?'Saved privately · In gallery':'Archived · Private file retained'),postButton('Edit video',()=>manage(r,'edit')),postButton(r.state==='active'?'Archive video':'Restore video',()=>manage(r,r.state==='active'?'archive':'restore')));if(r.state==='active')videoPrivacyCard190(row,r,current,token);entries.append(row);}
   }
   function finish(){if(current()){if(afterSave)afterSave();else void refresh();}}
   async function resume(p,card){if(!current()||!ready||pending?.id!==p.id)return;for(const b of card.querySelectorAll('button'))b.disabled=true;status.textContent='Checking the current stored video…';
