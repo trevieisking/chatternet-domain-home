@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-g3Ijv6+xuZ+IDxZyAg3kyOOzmVWYXEbON0/0D7N0bBQ='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oZA9fGDmmzy1nFppChLRmiw5a7NhCXf98pYqj2R3UNA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3937,10 +3937,10 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   if(restore&&x.still()&&x.button.isConnected)x.button.focus({preventScroll:true});
  }
  async function fetchOwnVideoRows121(token,still){const r=await api('own-gallery-video-list',{},token);if(!still()||r?.ok!==true||!videoRows121(r.data))throw Error();return r.data;}
- function paintVideoCards121(host,rows,still,token){
+ function paintVideoCards121(host,rows,still,token,afterCard=null){
   for(const row of rows){const card=node('article');card.className='member-card';const status=node('p');status.setAttribute('role','status');
    const open=postButton(row.canPlay?'Open saved video':'Check and open large video',()=>void openSavedVideo121(row,card,open,status,still,token));
-   card.append(node('h5',row.caption||row.alt||'Gallery video'),node('p',row.alt||'Gallery video'),node('small',row.canPlay?'Private · Ready to open':'Private · Load in verified sections'),open,status);host.append(card);
+   card.append(node('h5',row.caption||row.alt||'Gallery video'),node('p',row.alt||'Gallery video'),node('small',row.canPlay?'Private · Ready to open':'Private · Load in verified sections'),open,status);host.append(card);if(afterCard)afterCard(card,row);
   }
  }
  async function openSavedVideo121(row,card,button,status,still,token,extraCheck=null){
@@ -3991,11 +3991,12 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  }
  const privacyAudience190={owner:'Only me',subscribers:'My subscribers',public:'Public'};
  function paintVideoPrivacy190(status,d){status.textContent='Current access: Only me. Comments, sharing and embeds off. Requested for future eligible release: '+privacyAudience190[d.requestedAudience]+'; comments '+(d.requestedComments?'on':'off')+', sharing '+(d.requestedSharing?'on':'off')+', embeds '+(d.requestedEmbedding?'on':'off')+'.';}
- function videoPrivacyCard190(card,r,still,token){
-  const status=node('p','Checking video privacy…');status.setAttribute('role','status');
+ function videoPrivacyCard190(card,r,still,token,options=null){
+  const status=node('p',options?'':'Checking video privacy…');status.setAttribute('role','status');
   const alive=()=>still()&&card.isConnected&&token===grant&&!document.hidden;
-  async function read(live){const x=await api('private-gallery-video-privacy-read190',{id:r.id,uploadRevision:r.revision},token);if(!live()||x?.ok!==true||!validVideoPrivacy190(x.data,r))throw Error();return x.data;}
-  const b=postButton('Privacy',()=>{if(!alive()||parityDialog)return;
+  async function read(live){if(options){await Promise.resolve();if(!await options.verify(live)||!live())throw Error();}const x=await api('private-gallery-video-privacy-read190',{id:r.id,uploadRevision:r.revision},token);if(!live()||x?.ok!==true||!validVideoPrivacy190(x.data,r))throw Error();return x.data;}
+  const b=postButton('Privacy',async()=>{if(!alive()||parityDialog||b.disabled)return;
+   if(options){b.disabled=true;status.textContent='Checking the exact saved upload…';try{if(!await options.verify(alive)||!alive())throw Error();}catch{if(alive())status.textContent='This video or its privacy settings changed. Refresh the gallery before editing.';return;}finally{if(alive())b.disabled=false;}if(!alive()||parityDialog)return;status.textContent='';}
    parityOverlay('Video privacy',alive,({body,foot,live,close})=>{
     body.append(node('p',r.caption||r.alt||'Video'),node('p','This video remains private (Only me). These choices are saved for an eligible future release; subscribers, comments, sharing and embed access are not granted by saving. Changing or archiving the upload invalidates these choices.'));
     const audience=parityField(body,'Requested audience','text',[['owner','Only me'],['subscribers','My subscribers'],['public','Public']],'owner');
@@ -4010,14 +4011,14 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
      const body={id:r.id,uploadRevision:r.revision,expected:last.revision,audience:audience.value,comments:comments.checked,sharing:sharing.checked,embedding:embedding.checked,confirmed:true};
      const key=JSON.stringify(body);if(request?.key!==key)request={key,id:crypto.randomUUID()};
      busy=true;sync();note.textContent='Saving requested privacy…';
-     try{const result=await api('private-gallery-video-privacy-save190',{...body,requestId:request.id},token);if(!live()||result?.ok!==true||!validVideoPrivacy190(result.data,r)||result.data.ownerId!==last.ownerId||result.data.revision===null||result.data.revision===last.revision||result.data.requestedAudience!==body.audience||result.data.requestedComments!==body.comments||result.data.requestedSharing!==body.sharing||result.data.requestedEmbedding!==body.embedding)throw Error();const checked=await read(live);if(!live()||JSON.stringify(checked)!==JSON.stringify(result.data))throw Error();paintVideoPrivacy190(status,checked);close();}
+     try{if(options&&(!await options.verify(live)||!live()))throw Error();const result=await api('private-gallery-video-privacy-save190',{...body,requestId:request.id},token);if(!live()||result?.ok!==true||!validVideoPrivacy190(result.data,r)||result.data.ownerId!==last.ownerId||result.data.revision===null||result.data.revision===last.revision||result.data.requestedAudience!==body.audience||result.data.requestedComments!==body.comments||result.data.requestedSharing!==body.sharing||result.data.requestedEmbedding!==body.embedding)throw Error();const checked=await read(live);if(!live()||JSON.stringify(checked)!==JSON.stringify(result.data))throw Error();if(options){status.textContent='Privacy settings saved privately. Current access remains Only me.';close();options.saved();}else{paintVideoPrivacy190(status,checked);close();}}
      catch{if(live())note.textContent='Could not confirm the save. Retry the same choices or close and reopen to check the saved state.';}finally{if(live()){busy=false;sync();}}
     });foot.append(save);for(const c of controls)c.onchange=()=>{sync();};sync();
     void(async()=>{try{const d=await read(live);if(!live())return;last=d;audience.value=d.requestedAudience;comments.checked=d.requestedComments;sharing.checked=d.requestedSharing;embedding.checked=d.requestedEmbedding;note.textContent='Current access is Only me. Choose future preferences.';sync();}catch{if(live())note.textContent='This upload or your access changed. Close and refresh before editing.';}})();
    });
   });
   card.append(b,status);
-  queueMicrotask(()=>{if(!alive())return;void read(alive).then(d=>{if(alive())paintVideoPrivacy190(status,d);}).catch(()=>{if(alive())status.textContent='Current privacy settings could not be checked. Refresh or open Privacy to try again.';});});
+  if(!options)queueMicrotask(()=>{if(!alive())return;void read(alive).then(d=>{if(alive())paintVideoPrivacy190(status,d);}).catch(()=>{if(alive())status.textContent='Current privacy settings could not be checked. Refresh or open Privacy to try again.';});});
  }
 
  function videoUploadPanel123(host,still,token,afterSave){
@@ -4092,7 +4093,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
     });if(confirmation){save.disabled=true;confirmation.onchange=()=>save.disabled=!confirmation.checked;}foot.append(save);
    });
   }
-  void refresh();
+  void refresh();return {refresh};
  }
 
  const externalVideoTools125=(()=>{
@@ -4386,11 +4387,37 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   void refresh();
  }
 
+ const validManagedVideo191=x=>gdExact112(x,['id','caption','alt','state','revision'])&&gdUuid112(x.id)&&typeof x.caption==='string'&&[...x.caption].length<=500&&typeof x.alt==='string'&&[...x.alt].length<=240&&['active','archived'].includes(x.state)&&/^[a-f0-9]{32}$/.test(x.revision);
+ const sameManaged191=(a,b)=>validManagedVideo191(a)&&validManagedVideo191(b)&&Object.keys(a).every(k=>a[k]===b[k]);
+ const galleryMatchesManaged191=(g,m)=>validVideoRow121(g)&&g.canPlay===true&&validManagedVideo191(m)&&m.state==='active'&&m.id===g.id&&m.caption===g.caption&&(m.alt||'Gallery video')===g.alt;
+ async function managedVideos191(token,live){
+  const r=await api('private-gallery-video-upload-manage-list',{},token);
+  if(!live()||r?.ok!==true||!gdExact112(r.data,['items'])||!Array.isArray(r.data.items)||r.data.items.length>8||!r.data.items.every(validManagedVideo191)||new Set(r.data.items.map(x=>x.id)).size!==r.data.items.length)throw Error();
+  return r.data.items;
+ }
+ async function attachGalleryPrivacy191(cards,still,token,saved){
+  if(!still()||!cards.some(({row})=>row.canPlay))return;
+  try{const managed=await managedVideos191(token,still);if(!still())return;
+   for(const {card,row} of cards){if(!still()||!card.isConnected)continue;const r=managed.find(m=>galleryMatchesManaged191(row,m));if(!r)continue;
+    const alive=()=>still()&&card.isConnected&&token===grant&&!document.hidden;
+    const verify=async live=>{
+     if(!live()||!alive())return false;
+     const [g,m]=await Promise.all([fetchOwnVideoRows121(token,live),managedVideos191(token,live)]);
+     if(!live()||!alive())return false;
+     const first=g.find(x=>sameVideoRow121(x,row)),second=m.find(x=>sameManaged191(x,r));return !!first&&!!second&&galleryMatchesManaged191(first,second);
+    };
+    videoPrivacyCard190(card,r,alive,token,{verify,saved});
+   }
+  }catch{/* Gallery playback remains unchanged if upload eligibility cannot be verified. */}
+ }
+
  function loadOwnVideos121(host,still,token,onVideoChange=null,locator165=null){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','My saved gallery videos');const note=node('p','Checking your private video gallery…');note.setAttribute('role','status');const list=node('div');let seq=0;
   const current=()=>still()&&box.isConnected&&token===grant&&!document.hidden;
-  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references and provider players are below. Mux uploads remain separate.'),refresh,note,list);host.append(box);videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token,locator165?.kind==='external'?locator165:null);videoPlaylistsPanel127(box,current,token,locator165?.kind==='playlist'?locator165:null);directVideoPanel128(box,current,token,locator165?.kind==='direct'?locator165:null);
-  async function load(){if(!current())return;closeSavedVideo121();const n=++seq;list.replaceChildren();note.textContent='Checking your private video gallery…';try{const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;note.textContent=rows.length?'Only you can see these saved videos.':'No verified direct gallery videos found.';paintVideoCards121(list,rows,current,token);}catch{if(current()&&n===seq)note.textContent='Your private video gallery could not be checked. Refresh to try again.';}}
+  const refresh=postButton('Refresh saved videos',()=>void load());box.append(node('h4','My saved videos'),node('p','Direct MP4 and WebM clips from your existing private gallery, up to 50 MB. Large clips load in checked sections when the current file identity can be verified. Private external YouTube and Vimeo references and provider players are below. Mux uploads remain separate.'),refresh,note,list);host.append(box);const uploads191=videoUploadPanel123(box,current,token,onVideoChange??(()=>void load()));externalVideoPanel125(box,current,token,locator165?.kind==='external'?locator165:null);videoPlaylistsPanel127(box,current,token,locator165?.kind==='playlist'?locator165:null);directVideoPanel128(box,current,token,locator165?.kind==='direct'?locator165:null);
+  async function load(){if(!current())return;closeSavedVideo121();const n=++seq;list.replaceChildren();note.textContent='Checking your private video gallery…';try{const rows=await fetchOwnVideoRows121(token,current);if(!current()||n!==seq)return;note.textContent=rows.length?'Only you can see these saved videos.':'No verified direct gallery videos found.';const cards191=[];paintVideoCards121(list,rows,current,token,(card,row)=>cards191.push({card,row}));
+    const visible191=()=>current()&&n===seq&&list.isConnected;
+    void attachGalleryPrivacy191(cards191,visible191,token,()=>{if(visible191())void uploads191.refresh();});}catch{if(current()&&n===seq)note.textContent='Your private video gallery could not be checked. Refresh to try again.';}}
   void load();
  }
 
