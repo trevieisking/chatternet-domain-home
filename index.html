@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-MBaabSqmpf1eni1s4ANeow0GwqKqdNuzrC4kBEaBVyA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5NaTPFylwzAG7epjYMN5FYYKieyfsNE2HSz+csmVhsA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -4255,7 +4255,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const fresh=await api('chat-read',{kind:'inbox',threadId:null,messageId:null},token);if(!still()||fresh?.ok!==true||JSON.stringify(fresh.data)!==JSON.stringify(expected))throw Error('Inbox changed');return r.data;
  }
  async function loadNotifications(mode='overview',receiptId=null,unreadOnly=false){
-  if(!active()||document.hidden||!['overview','conversations','receipts','receipt'].includes(mode)||mode==='receipt'&&!groupIdOK(receiptId)||mode!=='receipt'&&receiptId!==null)return;
+  if(!active()||document.hidden||!['overview','conversations','archived-alerts','all-alerts','receipts','receipt'].includes(mode)||mode==='receipt'&&!groupIdOK(receiptId)||mode!=='receipt'&&receiptId!==null)return;
   clearMember();memberArea.hidden=false;
   const token=grant,rev=revision,view=++viewGeneration,state={token,rev,view,mode,receiptId,unreadOnly};notificationView=state;
   const still=()=>active()&&!document.hidden&&grant===token&&revision===rev&&viewGeneration===view&&notificationView===state;
@@ -4268,6 +4268,23 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const readMarkers=async()=>{const r=await api('report-marker-read',{after:null},token);if(!still()||r?.ok!==true||!Array.isArray(r.data)||r.data.length>41||new Set(r.data.map(x=>x?.id)).size!==r.data.length||r.data.some(x=>!groupIdOK(x?.id)||typeof x.read!=='boolean'||!Number.isSafeInteger(x.revision)||x.revision<0||x.revision>=9007199254740990||x.revision===0&&x.read))throw Error('Unavailable');return r.data;};
   async function reportStatus(rows){const fresh=await exact(readMarkers);if(!still()||fresh.length!==rows.length||fresh.some((x,i)=>x.id!==rows[i].id))throw Error('Receipt status unavailable');const reread=await exact(loadReceipts);if(!still()||JSON.stringify(reread)!==JSON.stringify(rows))throw Error('Receipt list changed');return fresh;}
   let markerBusy=false;
+  async function readAlerts155(rows){
+   const r=await api('private-alert-archive-read',{},token);if(!still()||r?.ok!==true||!gdExact112(r.data,['ownerId','revision','scope','items'])||!gdUuid112(r.data.ownerId)||typeof r.data.scope!=='string'||!/^[a-f0-9]{64}$/.test(r.data.scope)||!(r.data.revision===null?r.data.items?.length===0:gdUuid112(r.data.revision))||!Array.isArray(r.data.items)||r.data.items.length>50||new Set(r.data.items.map(x=>x.id)).size!==r.data.items.length||r.data.items.some(x=>!gdExact112(x,['id','subject'])||!rows.some(v=>v.id===x.id&&v.subject===x.subject)))throw Error();return r.data;
+  }
+  function alertArchiveAction155(saved,rows,row,output,op){
+   const title=op==='archive'?'Archive this Inbox alert':op==='restore'?'Restore this Inbox alert':'Restore all my Inbox alerts';
+   output.append(action(op==='archive'?'Archive alert':op==='restore'?'Restore alert':'Restore all alerts',async()=>{
+    if(!still()||markerBusy||parityDialog)return;markerBusy=true;
+    try{const fresh=await readAlerts155(rows);if(!still()||JSON.stringify(fresh)!==JSON.stringify(saved))throw Error();
+     parityOverlay(title,still,({body,foot,live,close})=>{
+      if(row)body.append(node('p',row.subject||'Conversation'));
+      body.append(node('p',op==='archive'?'Hide only this current alert position from active Notifications. A newer message will bring it back. Your Inbox conversation and read status are unchanged.':'Return these currently available alerts to active Notifications. No message or conversation is changed.'));
+      const cmd={expectedRevision:saved.revision,scope:saved.scope,requestId:crypto.randomUUID(),threadId:row?.id??null,operation:op};let busy=false;
+      const b=postButton(op==='archive'?'Archive alert':'Restore alerts',async()=>{if(!live()||busy)return;busy=true;b.disabled=true;try{const result=await api('private-alert-archive-save',cmd,token);if(!live()||result?.ok!==true||result.data?.ownerId!==saved.ownerId||!gdUuid112(result.data.revision)||result.data.revision===saved.revision||result.data.scope!==saved.scope||!Array.isArray(result.data.items))throw Error();const after=await readAlerts155(rows);if(!live()||JSON.stringify(after)!==JSON.stringify(result.data))throw Error();close();if(still())void loadNotifications(mode,receiptId,unreadOnly);}catch{if(live()){close();if(still())memberFeedback.textContent='Alert archive change not confirmed. Refresh activity to check.';}}finally{busy=false;}});foot.append(b);
+     });
+    }catch{if(still())memberFeedback.textContent='Current alerts changed; refresh activity.';}finally{markerBusy=false;}
+   }));
+  }
   function bulkInboxAction154(rows,output){
    const unread=rows.filter(x=>!x.read);if(!unread.length)return;
    const feedback=node('p');feedback.setAttribute('role','status');
@@ -4277,7 +4294,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
     try{
      const r=await api('bulk-inbox-read',{},token);if(!still()||!valid(r))throw Error();
      parityOverlay('Mark current Inbox alerts read',still,({body,foot,live,close})=>{
-      body.append(node('p','Mark '+unread.length+' currently available unread conversation'+(unread.length===1?'':'s')+' as read only for you, including muted conversations in this manual view. Report receipts and other participants remain unchanged. Nothing is sent. If the Inbox changes, the entire action is stopped.'));
+      body.append(node('p','Mark '+unread.length+' currently available unread conversation'+(unread.length===1?'':'s')+' as read only for you, including muted or archived conversations shown in this complete manual view. Report receipts and other participants remain unchanged. Nothing is sent. If the Inbox changes, the entire action is stopped.'));
       for(const row of unread)body.append(node('p',row.subject||'Conversation'));
       const command={scope:r.data.scope,requestId:crypto.randomUUID(),confirmed:true};let busy=false;
       const confirm=postButton('Mark current conversations read',async()=>{if(!live()||busy)return;busy=true;confirm.disabled=true;
@@ -4325,10 +4342,21 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
    catch{if(still()){try{const reread=await exact(loadReceipts);if(!still()||JSON.stringify(reread)!==JSON.stringify(rows))throw Error();for(const [,c] of cards)c.append(node('small','Read status unavailable. Refresh to check.'));}catch{if(still()){const panel=cards[0]?.[1]?.parentElement;panel?.replaceChildren(node('p','Activity or the selected record is unavailable. Refresh to check current access.'));}}}}
   }
   if(mode!=='overview'){
-   memberOutput.append(action('Back to activity',()=>loadNotifications()),node('h3',mode==='conversations'?'Inbox alerts':mode==='receipts'?'My available report receipts':'My report receipt'));
+   memberOutput.append(action('Back to activity',()=>loadNotifications()),node('h3',['conversations','archived-alerts','all-alerts'].includes(mode)?'Inbox alerts':mode==='receipts'?'My available report receipts':'My report receipt'));
    const output=node('section');const note=node('p','Checking current access…');note.setAttribute('role','status');output.append(note);memberOutput.append(output);
    try{
-    if(mode==='conversations'){const base=await exact(loadInbox),rows=await readInboxMarkers(token,still,base);if(!still())return;const visible=unreadOnly?rows.filter(x=>!x.read):rows;note.textContent=rows.length?'Showing up to 50 current conversation subjects. Message text is not displayed.':'No conversations available.';output.append(node('p','This manual list includes muted conversations. Muting changes only the overview count.'),notificationFilter103('conversations',unreadOnly,still));bulkInboxAction154(rows,output);if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread conversations in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',row.subject||'Conversation'),node('small',row.read?'Read for you':'Unread for you'),action('Open conversation',()=>{updateNav('messages');history.pushState(null,'','#messages');void loadChat('thread',row.id,null,true,'',null,{kind:'notifications',unreadOnly});}));inboxReadAction153(row,base,c);output.append(c);}}
+    if(['conversations','archived-alerts','all-alerts'].includes(mode)){
+     const base=await exact(loadInbox),rows=await readInboxMarkers(token,still,base),saved=await readAlerts155(base);if(!still())return;
+     const archived=x=>saved.items.some(v=>v.id===x.id);
+     const folder=mode==='archived-alerts'?rows.filter(archived):mode==='conversations'?rows.filter(x=>!archived(x)):rows;
+     const visible=unreadOnly?folder.filter(x=>!x.read):folder;
+     note.textContent=rows.length?'Showing up to 50 current conversation subjects. Message text is not displayed.':'No conversations available.';
+     const nav=node('nav');nav.className='ct-folder103';nav.setAttribute('aria-label','Inbox alert folders');for(const [k,label] of [['conversations','Active alerts'],['archived-alerts','Archived alerts'],['all-alerts','All current alerts']]){const b=action(label,()=>loadNotifications(k,null,unreadOnly));if(mode===k)b.setAttribute('aria-current','page');nav.append(b);}output.append(nav,node('p','This manual list includes muted conversations. Archiving only the current alert does not archive or mark the conversation read.'),notificationFilter103(mode,unreadOnly,still));
+     if(mode==='all-alerts'||mode==='conversations'&&!saved.items.length)bulkInboxAction154(rows,output);else if(mode==='conversations'&&rows.some(x=>!x.read))output.append(action('View all current alerts to mark all read',()=>loadNotifications('all-alerts',null,unreadOnly)));
+     if(mode==='archived-alerts'&&saved.revision!==null)alertArchiveAction155(saved,base,null,output,'clear');
+     if(!visible.length)output.append(node('p',unreadOnly?'No unread conversations in this view.':mode==='archived-alerts'?'No current archived alerts.':'No current alerts in this view.'));
+     for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',row.subject||'Conversation'),node('small',row.read?'Read for you':'Unread for you'),action('Open conversation',()=>{updateNav('messages');history.pushState(null,'','#messages');void loadChat('thread',row.id,null,true,'',null,{kind:'notifications',unreadOnly,alertMode:mode});}));if(archived(row))c.append(node('small','Alert archived for you'));inboxReadAction153(row,base,c);alertArchiveAction155(saved,base,row,c,archived(row)?'restore':'archive');output.append(c);}
+    }
     else {const fullRows=await exact(loadReceipts),rows=fullRows.slice(0,40),cards=[],statuses=await reportStatus(fullRows);if(!still())return;if(mode==='receipt'){const row=rows.find(x=>x.id===receiptId);if(!row)throw Error('Unavailable');note.textContent='Current private receipt. No other report or post is opened.';const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),node('p','Issue date: '+row.issueDate),clockNode116('small',row.submittedAt,'Received '),node('p',row.note||'No additional notes.'),node('small','Receipt: '+row.id));cards.push([row,c]);output.append(c,action('Back to report receipts',()=>loadNotifications('receipts',null,unreadOnly)));}
      else {note.textContent=rows.length?'Showing the first 40 available receipts. Notes open only when you select a receipt.':'No receipts available.';const visible=unreadOnly?rows.filter(x=>statuses.some(m=>m.id===x.id&&!m.read)):rows;output.append(notificationFilter103('receipts',unreadOnly,still));if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread receipts in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),clockNode116('small',row.submittedAt,'Received '),action('View receipt',()=>loadNotifications('receipt',row.id,unreadOnly)));cards.push([row,c]);output.append(c);}}await markersFor(fullRows,cards,statuses);}
    }catch{if(still()){output.replaceChildren();note.textContent='Activity or the selected record is unavailable. Refresh to check current access.';output.append(note);}}
@@ -4344,10 +4372,10 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
    if(isQuiet){hideQuiet();return;}
    const rows=await exact(loadInbox),mutes=await readMutes152(token,still);if(!still()||mutes.ownerId!==preference.ownerId||mutes.items.some(x=>!rows.some(v=>v.id===x.id&&v.subject===x.subject)))throw Error('Mute preference unavailable');
    const statuses=await readInboxMarkers(token,still,rows);if(!still())return;const again=await readMutes152(token,still);if(!still()||JSON.stringify(again)!==JSON.stringify(mutes))throw Error('Mute preference changed');
-   const shown=statuses.filter(x=>!mutes.items.some(v=>v.id===x.id)),muted=rows.length-shown.length,unread=shown.filter(x=>!x.read).length,n=rows.length;
-   inbox.status.textContent=muted?(n===50?'First 50 available conversations: ':n+' available conversation'+(n===1?'':'s')+': ')+shown.length+' included, '+muted+' muted from this overview.':n===50?'At least 50 conversations available.':n+' '+(n===1?'conversation':'conversations')+' available.';
+   const archives=await readAlerts155(rows),archived=archives.items.length,activeRows=statuses.filter(x=>!archives.items.some(v=>v.id===x.id)),shown=activeRows.filter(x=>!mutes.items.some(v=>v.id===x.id)),muted=activeRows.length-shown.length,unread=shown.filter(x=>!x.read).length,n=rows.length;
+   inbox.status.textContent=archived?(n===50?'First 50 available conversations: ':n+' available conversation'+(n===1?'':'s')+': ')+shown.length+' included, '+muted+' muted (active), '+archived+' archived alerts.':muted?(n===50?'First 50 available conversations: ':n+' available conversation'+(n===1?'':'s')+': ')+shown.length+' included, '+muted+' muted from this overview.':n===50?'At least 50 conversations available.':n+' '+(n===1?'conversation':'conversations')+' available.';
    inbox.unread.textContent=unread+' unread in this view (first '+shown.length+' '+(shown.length===1?'conversation':'conversations')+').';inbox.view.disabled=false;if(still()&&quietActive146(quiet))hideQuiet();
-  }catch{if(still()){inbox.status.textContent='Could not verify your Inbox alert, quiet-hours or mute preference. Summary unavailable.';inbox.unread.textContent='You can still open your Inbox or Conversations.';inbox.view.disabled=false;}}};
+  }catch{if(still()){inbox.status.textContent='Could not verify your Inbox alert, archive, quiet-hours or mute preference. Summary unavailable.';inbox.unread.textContent='You can still open your Inbox or Conversations.';inbox.view.disabled=false;}}};
   await Promise.all([inboxSummary(),count(reports,loadReceipts,reportStatus,41,40,'receipt','receipts'),contactCount()]);
  }
  let privateSearchView=null,privateSearchDialog=null;
@@ -5157,11 +5185,11 @@ function spokenGBP(text){
  function notificationTabs103(mode,unreadOnly,still){
   const nav=node('nav');nav.className='ct-folder103';nav.setAttribute('aria-label','Notification sections');
   for(const [key,label] of [['overview','Overview'],['conversations','Inbox alerts'],['receipts','My report receipts']]){
-   const b=postButton(label,()=>{if(still())void loadNotifications(key,null,key==='overview'?false:unreadOnly);});if(key===(mode==='receipt'?'receipts':mode))b.setAttribute('aria-current','page');nav.append(b);
+   const b=postButton(label,()=>{if(still())void loadNotifications(key,null,key==='overview'?false:unreadOnly);});if(key===(mode==='receipt'?'receipts':['archived-alerts','all-alerts'].includes(mode)?'conversations':mode))b.setAttribute('aria-current','page');nav.append(b);
   }memberOutput.append(nav);
  }
  function notificationFilter103(mode,unreadOnly,still){
-  const nav=node('nav');nav.className='ct-folder103 ct-filter103';nav.setAttribute('aria-label',mode==='conversations'?'Inbox alert filter':'Receipt filter');
+  const nav=node('nav');nav.className='ct-folder103 ct-filter103';nav.setAttribute('aria-label',['conversations','archived-alerts','all-alerts'].includes(mode)?'Inbox alert filter':'Receipt filter');
   for(const [v,label] of [[false,'All'],[true,'Unread']]){const b=postButton(label,()=>{if(still())void loadNotifications(mode,null,v);});if(v===unreadOnly)b.setAttribute('aria-current','page');nav.append(b);}return nav;
  }
 
@@ -5206,7 +5234,7 @@ function spokenGBP(text){
     button(trail?.kind==='inbox'&&trail.unreadOnly?'Back to Unread':'Back to Inbox',()=>loadChat('inbox',null,null,false,trail?.kind==='inbox'?trail.query:'',threadId,null,trail?.kind==='inbox'&&trail.unreadOnly===true));
     if(trail?.kind==='starred')button('Back to Starred',()=>chatFolder103('starred'));if(trail?.kind==='archived')button('Back to Archived',()=>chatFolder103('archived'));
     if(trail?.kind==='sent')button('Back to Sent',()=>loadChat('sent',null,null,false,trail.query,trail.focusId));
-    if(trail?.kind==='notifications')button('Back to activity',()=>{updateNav('notifications');history.pushState(null,'','#notifications');void loadNotifications('conversations',null,trail.unreadOnly===true);});
+    if(trail?.kind==='notifications')button('Back to activity',()=>{updateNav('notifications');history.pushState(null,'','#notifications');void loadNotifications(['conversations','archived-alerts','all-alerts'].includes(trail.alertMode)?trail.alertMode:'conversations',null,trail.unreadOnly===true);});
     if(trail?.kind==='thread'&&trail.threadId===threadId)button('Back to reply',()=>loadChat('thread',threadId,null,false,trail.query,trail.focusId,trail.parent||null));
     if(!query&&!focusId){
      const markerPanel=node('section');markerPanel.className='member-card';const markStatus=node('p','Checking your private message position…');markStatus.setAttribute('role','status');markerPanel.append(markStatus);memberOutput.append(markerPanel);
