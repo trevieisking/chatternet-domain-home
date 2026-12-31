@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-yE849TGXbp1Bm3Ctr5SGunXHibqEGWUh47J2nMEKYn0='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-MBaabSqmpf1eni1s4ANeow0GwqKqdNuzrC4kBEaBVyA='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -4268,6 +4268,27 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   const readMarkers=async()=>{const r=await api('report-marker-read',{after:null},token);if(!still()||r?.ok!==true||!Array.isArray(r.data)||r.data.length>41||new Set(r.data.map(x=>x?.id)).size!==r.data.length||r.data.some(x=>!groupIdOK(x?.id)||typeof x.read!=='boolean'||!Number.isSafeInteger(x.revision)||x.revision<0||x.revision>=9007199254740990||x.revision===0&&x.read))throw Error('Unavailable');return r.data;};
   async function reportStatus(rows){const fresh=await exact(readMarkers);if(!still()||fresh.length!==rows.length||fresh.some((x,i)=>x.id!==rows[i].id))throw Error('Receipt status unavailable');const reread=await exact(loadReceipts);if(!still()||JSON.stringify(reread)!==JSON.stringify(rows))throw Error('Receipt list changed');return fresh;}
   let markerBusy=false;
+  function bulkInboxAction154(rows,output){
+   const unread=rows.filter(x=>!x.read);if(!unread.length)return;
+   const feedback=node('p');feedback.setAttribute('role','status');
+   const valid=(r,marked=false)=>r?.ok===true&&gdExact112(r.data,marked?['scope','items','changedCount']:['scope','items'])&&typeof r.data.scope==='string'&&/^[a-f0-9]{64}$/.test(r.data.scope)&&Array.isArray(r.data.items)&&r.data.items.length===rows.length&&r.data.items.every((x,i)=>gdExact112(x,['id','read'])&&x.id===rows[i].id&&x.read===(marked?true:rows[i].read))&&(!marked||r.data.changedCount===unread.length);
+   const button=action('Mark current Inbox alerts read',async()=>{
+    if(!still()||markerBusy||parityDialog)return;markerBusy=true;button.disabled=true;
+    try{
+     const r=await api('bulk-inbox-read',{},token);if(!still()||!valid(r))throw Error();
+     parityOverlay('Mark current Inbox alerts read',still,({body,foot,live,close})=>{
+      body.append(node('p','Mark '+unread.length+' currently available unread conversation'+(unread.length===1?'':'s')+' as read only for you, including muted conversations in this manual view. Report receipts and other participants remain unchanged. Nothing is sent. If the Inbox changes, the entire action is stopped.'));
+      for(const row of unread)body.append(node('p',row.subject||'Conversation'));
+      const command={scope:r.data.scope,requestId:crypto.randomUUID(),confirmed:true};let busy=false;
+      const confirm=postButton('Mark current conversations read',async()=>{if(!live()||busy)return;busy=true;confirm.disabled=true;
+       try{const saved=await api('bulk-inbox-mark',command,token);if(!live()||!valid(saved,true))throw Error();close();if(still())void loadNotifications(mode,receiptId,unreadOnly);}
+       catch{if(live()){close();if(still())feedback.textContent='No complete change was confirmed. Refresh activity to check the current Inbox.';}}finally{busy=false;}
+      });foot.append(confirm);
+     });
+    }catch{if(still())feedback.textContent='Current Inbox changed. Refresh activity before marking it read.';}
+    finally{markerBusy=false;if(still()&&button.isConnected)button.disabled=false;}
+   });output.append(button,feedback);
+  }
   function inboxReadAction153(row,base,card){
    if(row.read)return;
    const button=action('Mark conversation read',async()=>{
@@ -4307,7 +4328,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
    memberOutput.append(action('Back to activity',()=>loadNotifications()),node('h3',mode==='conversations'?'Inbox alerts':mode==='receipts'?'My available report receipts':'My report receipt'));
    const output=node('section');const note=node('p','Checking current access…');note.setAttribute('role','status');output.append(note);memberOutput.append(output);
    try{
-    if(mode==='conversations'){const base=await exact(loadInbox),rows=await readInboxMarkers(token,still,base);if(!still())return;const visible=unreadOnly?rows.filter(x=>!x.read):rows;note.textContent=rows.length?'Showing up to 50 current conversation subjects. Message text is not displayed.':'No conversations available.';output.append(node('p','This manual list includes muted conversations. Muting changes only the overview count.'),notificationFilter103('conversations',unreadOnly,still));if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread conversations in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',row.subject||'Conversation'),node('small',row.read?'Read for you':'Unread for you'),action('Open conversation',()=>{updateNav('messages');history.pushState(null,'','#messages');void loadChat('thread',row.id,null,true,'',null,{kind:'notifications',unreadOnly});}));inboxReadAction153(row,base,c);output.append(c);}}
+    if(mode==='conversations'){const base=await exact(loadInbox),rows=await readInboxMarkers(token,still,base);if(!still())return;const visible=unreadOnly?rows.filter(x=>!x.read):rows;note.textContent=rows.length?'Showing up to 50 current conversation subjects. Message text is not displayed.':'No conversations available.';output.append(node('p','This manual list includes muted conversations. Muting changes only the overview count.'),notificationFilter103('conversations',unreadOnly,still));bulkInboxAction154(rows,output);if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread conversations in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',row.subject||'Conversation'),node('small',row.read?'Read for you':'Unread for you'),action('Open conversation',()=>{updateNav('messages');history.pushState(null,'','#messages');void loadChat('thread',row.id,null,true,'',null,{kind:'notifications',unreadOnly});}));inboxReadAction153(row,base,c);output.append(c);}}
     else {const fullRows=await exact(loadReceipts),rows=fullRows.slice(0,40),cards=[],statuses=await reportStatus(fullRows);if(!still())return;if(mode==='receipt'){const row=rows.find(x=>x.id===receiptId);if(!row)throw Error('Unavailable');note.textContent='Current private receipt. No other report or post is opened.';const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),node('p','Issue date: '+row.issueDate),clockNode116('small',row.submittedAt,'Received '),node('p',row.note||'No additional notes.'),node('small','Receipt: '+row.id));cards.push([row,c]);output.append(c,action('Back to report receipts',()=>loadNotifications('receipts',null,unreadOnly)));}
      else {note.textContent=rows.length?'Showing the first 40 available receipts. Notes open only when you select a receipt.':'No receipts available.';const visible=unreadOnly?rows.filter(x=>statuses.some(m=>m.id===x.id&&!m.read)):rows;output.append(notificationFilter103('receipts',unreadOnly,still));if(unreadOnly&&!visible.length&&rows.length)output.append(node('p','No unread receipts in this view.'));for(const row of visible){const c=node('article');c.className='member-card';c.append(node('h4',reportReasonLabel[row.reason]),clockNode116('small',row.submittedAt,'Received '),action('View receipt',()=>loadNotifications('receipt',row.id,unreadOnly)));cards.push([row,c]);output.append(c);}}await markersFor(fullRows,cards,statuses);}
    }catch{if(still()){output.replaceChildren();note.textContent='Activity or the selected record is unavailable. Refresh to check current access.';output.append(note);}}
