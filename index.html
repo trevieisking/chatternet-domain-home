@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-QKa6O8Di/7oTj5k/6x/ReQVLflY12SXmzFs+AUhFyF0='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-M8bmeLRLKT/xuA/iclN4wORaOatRE4K2Akjwkt5lvdE='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3539,6 +3539,12 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  const collectionGalleryValid119=a=>Array.isArray(a)&&a.length<=24&&new Set(a.map(x=>x?.id)).size===a.length&&a.every(x=>gdExact112(x,['id','caption','alt','revision'])&&gdUuid112(x.id)&&typeof x.revision==='string'&&/^[0-9a-f]{32}$/.test(x.revision)&&typeof x.caption==='string'&&[...x.caption].length<=500&&typeof x.alt==='string'&&[...x.alt].length<=240);
  const collectionSnapshot119=a=>a.map(x=>({id:x.id,revision:x.revision}));
  const collectionSnapshotSame119=(a,b)=>a.length===b.length&&a.every((x,i)=>x.id===b[i].id&&x.revision===b[i].revision);
+ function privateCollectionOrder168(fields,choices,initial,live,locked){
+  const chosen=initial.filter(id=>choices.some(x=>x.id===id&&x.checkbox.checked));for(const x of choices)if(x.checkbox.checked&&!chosen.includes(x.id))chosen.push(x.id);
+  const panel=node('section');panel.setAttribute('aria-label','Selected collection order');const order=node('ol');const note=node('p');note.setAttribute('role','status');panel.append(node('h3','Selected collection order'),order,note);fields.append(panel);
+  function draw(){order.replaceChildren();note.textContent=chosen.length+' selected';for(const [i,id] of chosen.entries()){const x=choices.find(v=>v.id===id),li=node('li');li.append(node('span',x?.label||'Unavailable reference'));for(const [step,label] of [[-1,'Move item '+(i+1)+' up'],[1,'Move item '+(i+1)+' down']]){const b=postButton(label,()=>{if(!live()||locked()||i+step<0||i+step>=chosen.length||chosen[i]!==id)return;[chosen[i],chosen[i+step]]=[chosen[i+step],chosen[i]];draw();});b.disabled=locked()||i+step<0||i+step>=chosen.length;li.append(b);}order.append(li);}}
+  for(const x of choices)x.checkbox.onchange=()=>{if(!live()||locked())return;const i=chosen.indexOf(x.id);if(x.checkbox.checked&&i<0)chosen.push(x.id);else if(!x.checkbox.checked&&i>=0)chosen.splice(i,1);draw();};draw();return{items:()=>chosen.slice(),freeze:draw};
+ }
  const collectionResult119=(r,id)=>r?.ok===true&&gdExact112(r.data,['ownerId','revision','collections','gallery'])&&r.data.ownerId===id&&collectionsValid119(r.data.collections)&&collectionGalleryValid119(r.data.gallery)&&(r.data.revision===null?r.data.collections.length===0:gdUuid112(r.data.revision));
  function parseCollectionLink136(hash){const m=/^#private-gallery=(photo|video)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(hash);return m&&m.slice(2).every(gdUuid112)?{kind:m[1],owner:m[2],id:m[3],revision:m[4]}:null;}
  let pendingCollection136=null;
@@ -3571,20 +3577,20 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   async function edit(cid,remove=false){if(!current()||parityDialog)return;const n=++seq;let r;try{r=await get();if(!current()||n!==seq||parityDialog)return;}catch{if(current()&&n===seq)status.textContent='Could not verify your current collection. Refresh to retry.';return;}
    saved=r;render();const c=cid?r.collections.find(x=>x.id===cid):null;if(cid&&!c||!cid&&r.collections.length>=8)return;
    parityOverlay(remove?'Remove photo collection':c?'Edit photo collection':'Create photo collection',current,({body,foot,live,close})=>{
-    let t=null,desc=null,confirmation=null,busy=false,pending=null,choices=[];
+    let t=null,desc=null,confirmation=null,busy=false,pending=null,choices=[],order168=null;
     body.append(node('p',remove?'This removes the collection only. The original photos stay in your gallery.':'Choose your name and photos from the currently verified original private gallery. Nothing is published.'));
     if(remove){body.append(node('strong',c.title));confirmation=parityField(body,'Remove this collection','checkbox');}
     else{t=parityField(body,'Collection name','text',null,c?.title??'');t.maxLength=80;desc=parityField(body,'Collection description','textarea',null,c?.description??'');desc.maxLength=300;const fields=node('section');fields.append(node('h3','Choose photos'));body.append(fields);
-     for(const g of r.gallery){const checkbox=parityField(fields,'Photo: '+(g.caption||g.alt||'Gallery image'),'checkbox');checkbox.checked=c?.items.includes(g.id)??false;choices.push({id:g.id,checkbox});}
-     const unavailable=(c?.items??[]).filter(x=>!r.gallery.some(g=>g.id===x));for(const [i,missing] of unavailable.entries()){const x=parityField(fields,'Keep unavailable photo '+(i+1),'checkbox');x.checked=true;choices.push({id:missing,checkbox:x});}
-     if(!choices.length)fields.append(node('p','No original gallery photos available. You can still save an empty collection.'));
+     for(const g of r.gallery){const checkbox=parityField(fields,'Photo: '+(g.caption||g.alt||'Gallery image'),'checkbox');checkbox.checked=c?.items.includes(g.id)??false;choices.push({id:g.id,checkbox,label:g.caption||g.alt||'Gallery reference'});}
+     const unavailable=(c?.items??[]).filter(x=>!r.gallery.some(g=>g.id===x));for(const [i,missing] of unavailable.entries()){const x=parityField(fields,'Keep unavailable photo '+(i+1),'checkbox');x.checked=true;choices.push({id:missing,checkbox:x,label:'Unavailable reference '+(i+1)});}
+     if(!choices.length)fields.append(node('p','No original gallery photos available. You can still save an empty collection.'));order168=privateCollectionOrder168(fields,choices,c?.items??[],live,()=>busy||!!pending);
     }
     const note=node('p');note.setAttribute('role','status');foot.append(note);
     const save=postButton(remove?'Confirm collection removal':'Save photo collection',async()=>{if(!live()||busy||remove&&!confirmation.checked&&!pending)return;
-     if(!pending){let data;if(remove)data=r.collections.filter(x=>x.id!==cid);else{const v={id:cid??crypto.randomUUID(),title:t.value.trim(),description:desc.value.trim(),items:choices.filter(x=>x.checkbox.checked).map(x=>x.id)};if(!collectionsValid119([v])){note.textContent='Enter a collection name and check its details.';return;}data=cid?r.collections.map(x=>x.id===cid?v:x):[...r.collections,v];}
+     if(!pending){let data;if(remove)data=r.collections.filter(x=>x.id!==cid);else{const v={id:cid??crypto.randomUUID(),title:t.value.trim(),description:desc.value.trim(),items:order168.items()};if(!collectionsValid119([v])){note.textContent='Enter a collection name and check its details.';return;}data=cid?r.collections.map(x=>x.id===cid?v:x):[...r.collections,v];}
       pending={expectedRevision:r.revision,requestId:crypto.randomUUID(),collections:data,gallery:collectionSnapshot119(r.gallery)};
      }
-     busy=true;save.disabled=true;for(const e of [t,desc,confirmation,...choices.map(x=>x.checkbox)])if(e)e.disabled=true;note.textContent='Saving your private collection…';
+     busy=true;save.disabled=true;for(const e of [t,desc,confirmation,...choices.map(x=>x.checkbox)])if(e)e.disabled=true;order168?.freeze();note.textContent='Saving your private collection…';
      try{const x=await api('private-profile-collections-save',pending,token);if(!live())return;if(!collectionResult119(x,id)||x.data.revision===r.revision||!collectionsSame119(x.data.collections,pending.collections)||!collectionSnapshotSame119(collectionSnapshot119(x.data.gallery),pending.gallery))throw Error();close();if(current())await refresh();}
      catch{if(live()){note.textContent='Could not confirm the change. Retry this exact request or close and refresh your collections and gallery.';save.disabled=false;save.textContent='Retry same change';}}
      finally{busy=false;}
@@ -4059,20 +4065,20 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   async function edit(cid,remove=false){if(!current()||parityDialog)return;const n=++seq;let r;try{r=await get();if(!current()||n!==seq||parityDialog)return;}catch{if(current()&&n===seq)status.textContent='Could not verify your current collection. Refresh to retry.';return;}
    saved=r;render();const c=cid?r.collections.find(x=>x.id===cid):null;if(cid&&!c||!cid&&r.collections.length>=8)return;closeSavedVideo121();
    parityOverlay(remove?'Remove video collection':c?'Edit video collection':'Create video collection',current,({body,foot,live,close})=>{
-    let t=null,desc=null,confirmation=null,busy=false,pending=null,choices=[];
+    let t=null,desc=null,confirmation=null,busy=false,pending=null,choices=[],order168=null;
     body.append(node('p',remove?'This removes the collection only. The original videos stay in your gallery.':'Choose your name and videos from the currently verified original private gallery. Nothing is published.'));
     if(remove){body.append(node('strong',c.title));confirmation=parityField(body,'Remove this collection','checkbox');}
     else{t=parityField(body,'Collection name','text',null,c?.title??'');t.maxLength=80;desc=parityField(body,'Collection description','textarea',null,c?.description??'');desc.maxLength=300;const fields=node('section');fields.append(node('h3','Choose videos'));body.append(fields);
-     for(const g of r.gallery){const checkbox=parityField(fields,'Video: '+(g.caption||g.alt||'Gallery video'),'checkbox');checkbox.checked=c?.items.includes(g.id)??false;choices.push({id:g.id,checkbox});}
-     const unavailable=(c?.items??[]).filter(x=>!r.gallery.some(g=>g.id===x));for(const [i,missing] of unavailable.entries()){const x=parityField(fields,'Keep unavailable video '+(i+1),'checkbox');x.checked=true;choices.push({id:missing,checkbox:x});}
-     if(!choices.length)fields.append(node('p','No original gallery videos available. You can still save an empty collection.'));
+     for(const g of r.gallery){const checkbox=parityField(fields,'Video: '+(g.caption||g.alt||'Gallery video'),'checkbox');checkbox.checked=c?.items.includes(g.id)??false;choices.push({id:g.id,checkbox,label:g.caption||g.alt||'Gallery reference'});}
+     const unavailable=(c?.items??[]).filter(x=>!r.gallery.some(g=>g.id===x));for(const [i,missing] of unavailable.entries()){const x=parityField(fields,'Keep unavailable video '+(i+1),'checkbox');x.checked=true;choices.push({id:missing,checkbox:x,label:'Unavailable reference '+(i+1)});}
+     if(!choices.length)fields.append(node('p','No original gallery videos available. You can still save an empty collection.'));order168=privateCollectionOrder168(fields,choices,c?.items??[],live,()=>busy||!!pending);
     }
     const note=node('p');note.setAttribute('role','status');foot.append(note);
     const save=postButton(remove?'Confirm collection removal':'Save video collection',async()=>{if(!live()||busy||remove&&!confirmation.checked&&!pending)return;
-     if(!pending){let data;if(remove)data=r.collections.filter(x=>x.id!==cid);else{const v={id:cid??crypto.randomUUID(),title:t.value.trim(),description:desc.value.trim(),items:choices.filter(x=>x.checkbox.checked).map(x=>x.id)};if(!collectionsValid119([v])){note.textContent='Enter a collection name and check its details.';return;}data=cid?r.collections.map(x=>x.id===cid?v:x):[...r.collections,v];}
+     if(!pending){let data;if(remove)data=r.collections.filter(x=>x.id!==cid);else{const v={id:cid??crypto.randomUUID(),title:t.value.trim(),description:desc.value.trim(),items:order168.items()};if(!collectionsValid119([v])){note.textContent='Enter a collection name and check its details.';return;}data=cid?r.collections.map(x=>x.id===cid?v:x):[...r.collections,v];}
       pending={expectedRevision:r.revision,requestId:crypto.randomUUID(),collections:data,gallery:collectionSnapshot119(r.gallery)};
      }
-     busy=true;save.disabled=true;for(const e of [t,desc,confirmation,...choices.map(x=>x.checkbox)])if(e)e.disabled=true;note.textContent='Saving your private collection…';
+     busy=true;save.disabled=true;for(const e of [t,desc,confirmation,...choices.map(x=>x.checkbox)])if(e)e.disabled=true;order168?.freeze();note.textContent='Saving your private collection…';
      try{const x=await api('private-profile-video-collections-save',pending,token);if(!live())return;if(!videoCollectionResult121(x,id)||x.data.revision===r.revision||!collectionsSame119(x.data.collections,pending.collections)||!collectionSnapshotSame119(collectionSnapshot119(x.data.gallery),pending.gallery))throw Error();close();if(current())await refresh();}
      catch{if(live()){note.textContent='Could not confirm the change. Retry this exact request or close and refresh your collections and gallery.';save.disabled=false;save.textContent='Retry same change';}}
      finally{busy=false;}
