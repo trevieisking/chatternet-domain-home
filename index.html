@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-/wNhZWyVQ0Qsd2W+AnB+HosHGCrLzH1JJCywJTtYuIY='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Du46rBGkGEbCpUF/4P8bWdRu2GioDREE1l5y5XuFxlI='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3656,7 +3656,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  }
 
  let social105View=null;
- function clearSocial105(){clearProfileQuestions222();clearProfileQuestions222=()=>{};clearOwnBlockCounts218();clearProfileFriends219();clearProfileFriends219=()=>{};clearVisibility220();clearVisibility220=()=>{};social105View=null;}
+ function clearSocial105(){clearProfileLinks224();clearProfileLinks224=()=>{};clearProfileQuestions222();clearProfileQuestions222=()=>{};clearOwnBlockCounts218();clearProfileFriends219();clearProfileFriends219=()=>{};clearVisibility220();clearVisibility220=()=>{};social105View=null;}
  function socialCard105(label,copy,actions=[]){const s=node('section');s.className='member-card';s.setAttribute('aria-label',label);s.append(node('h3',label),node('p',copy),...actions);return s;}
  async function loadSocial105(kind,groupId=null){
   if(!active()||document.hidden||!['friends','events'].includes(kind)||(groupId!==null&&(kind!=='events'||!groupIdOK(groupId))))return;
@@ -4378,10 +4378,16 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  const websiteResult115=(r,id)=>r?.ok===true&&gdExact112(r.data,['ownerId','revision','links'])&&r.data.ownerId===id&&websitesValid115(r.data.links)&&(r.data.revision===null?r.data.links.length===0:gdUuid112(r.data.revision));
  async function fetchWebsiteLinks115(still,token,id){const gate=await api('profile-check',{},token);if(!still()||gate?.ok!==true||gate.enabled!==true)throw Error();const r=await api('private-website-links-read',{},token);if(!still()||!websiteResult115(r,id))throw Error();return r.data;}
  function websiteList115(links,still,clickable){const ul=node('ul');ul.className='sample-profile-websites';for(const v of links){const li=node('li');if(clickable){const a=node('a');a.href=v.url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';a.append(node('span',v.name),node('small',new URL(v.url).hostname+' · Opens in a new tab'));a.onclick=e=>{if(!still())e.preventDefault();};li.append(a);}else li.append(node('strong',v.name),node('small',new URL(v.url).hostname));ul.append(li);}return ul;}
+ let clearProfileLinks224=()=>{};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearProfileLinks224();});window.addEventListener('pagehide',()=>clearProfileLinks224());
  function showWebsiteLinks115(host,still,token,id,refresh){
   const box=node('section');box.className='profile-gallery';box.setAttribute('aria-label','My website links');const status=node('p','Checking your private website links…');status.setAttribute('role','status');const output=node('div');const current=()=>still()&&!document.hidden&&grant===token&&profileView?.own&&profileView.id===id&&box.isConnected;
-  const edit=postButton('Edit website links',()=>void profileWebsiteDraft97(current,host,null,token,id,refresh));box.append(node('h3','Websites'),status,output,edit);host.append(box);edit.disabled=true;
-  void (async()=>{try{const saved=await fetchWebsiteLinks115(current,token,id);if(!current())return;status.textContent=saved.links.length?'Only you can see these saved links.':'No private website links saved yet.';output.append(websiteList115(saved.links,current,true));}catch{if(current())status.textContent='Your private website links could not be verified. Refresh to retry.';}finally{if(current())edit.disabled=false;}})();
+  postIconPaths.linkEdit224='<path d="M4 20h4l12-12-4-4L4 16zM14 6l4 4"/>';postIconPaths.linkReload224='<path d="M4 10a8 8 0 1 1 2 7m-2-7V4m0 6h6"/>';let seq224=0,busy224=false;const tools224=node('div');tools224.className='ct-friend-commandbar204';
+  const edit=friendCommand204('Edit website links','linkEdit224',()=>{if(current()&&!busy224)void profileWebsiteDraft97(current,host,null,token,id,refresh);},true),reload=friendCommand204('Refresh website links','linkReload224',()=>void load224());
+  tools224.append(edit,reload);box.append(node('h3','Websites'),tools224,status,output);host.append(box);edit.disabled=true;
+  clearProfileLinks224=()=>{seq224++;busy224=false;output.replaceChildren();status.textContent='Refresh website links to check current access.';edit.disabled=true;reload.disabled=false;host.querySelector('[data-ct-profile-links]')?.remove();};
+  async function load224(){if(!current()||busy224||parityDialog)return;clearProfileLinks224();const n=seq224;busy224=true;reload.disabled=true;status.textContent='Checking your private website links…';const live=()=>current()&&n===seq224;try{const saved=await fetchWebsiteLinks115(live,token,id);if(!live())return;status.textContent=saved.links.length?'Only you can see these saved links.':'No private website links saved yet.';output.append(websiteList115(saved.links,live,true));edit.disabled=false;}catch{if(live())status.textContent='Your private website links could not be verified. Refresh to retry.';}finally{if(live()){busy224=false;reload.disabled=false;}}}
+  void load224();
  }
  async function profileWebsiteDraft97(still,host,artwork,token,id,refresh){
   const current=()=>still()&&!document.hidden&&token===grant&&profileView?.own&&profileView.id===id&&host.isConnected;
@@ -5136,7 +5142,7 @@ return {parseDirectVideo128,directVideoLinks128,directVideoResult128};})();
   if(!own){if(subscriberOnly)inner.append(node('p','Subscriber-only ordinary profile'),postButton('Back to my subscriptions',()=>{if(still())void loadMember('my-profile',null,'all','subscriptions');}));void viewerSubscriptionPanel188(inner,still,token,data.id,subscriberOnly);}
   const nav=node('nav');nav.className='sample-profile-tabs';nav.setAttribute('aria-label','Profile tabs');inner.append(nav);const panel=node('section');panel.className='ct-profile-panel';inner.append(panel);let n=0;
   const tabs=availableTabs.map(([kind,label])=>{const a=postButton(label,()=>{if(still())select(kind);});a.className='ct-profile-tab';nav.append(a);return {kind,a};});
-  function disposePanel(){clearProfileQuestions222();clearProfileQuestions222=()=>{};clearProfileFriends219();clearProfileFriends219=()=>{};closeSavedVideo121();for(const img of panel.querySelectorAll('img[src^="blob:"]')){const u=img.src;legacyURLs.delete(u);URL.revokeObjectURL(u);}panel.replaceChildren();}
+  function disposePanel(){clearProfileLinks224();clearProfileLinks224=()=>{};clearProfileQuestions222();clearProfileQuestions222=()=>{};clearProfileFriends219();clearProfileFriends219=()=>{};closeSavedVideo121();for(const img of panel.querySelectorAll('img[src^="blob:"]')){const u=img.src;legacyURLs.delete(u);URL.revokeObjectURL(u);}panel.replaceChildren();}
   async function personalPosts(current){
    const result=node('div','Checking your current profile posts…');result.setAttribute('role','status');panel.append(result);
    const reads=await Promise.allSettled([api('writer-read',{kind:'personal',id:null},token),api('legacy-own-feed',{},token)]);if(!current())return;
