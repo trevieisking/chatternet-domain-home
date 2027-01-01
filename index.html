@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-mv5NHMs2oEb3auFCrwvw1KsUHHU4juQeNeEdfRnwkq8='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-lHjuNbi6SrjesiBb9fsBTcUeRQzF4mqqQXC4HnKHHtc='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2835,9 +2835,9 @@ async function prepare(file){
   const still=()=>active()&&!document.hidden&&token===grant&&rev===revision&&view===viewGeneration&&communityPollView===state;
   memberFeedback.textContent='Checking community poll access…';
   const go=()=>loadCommunityPolls(page,false,pollId,null,null,false,browse);
-  function edit(op,p=null){
-   if(!still()||communityPollDialog)return;
-   const labels={create:'Create poll',edit:'Edit poll',vote:'Vote in poll',withdraw:'Withdraw vote',close:'Close poll',archive:'Archive poll',restore:'Restore poll',delete:'Delete poll'};
+  function edit(op,p=null,copy244=null){
+   if(!still()||communityPollDialog||copy244&&op!=='create')return;
+   const labels={create:copy244?'Duplicate private poll':'Create poll',edit:'Edit poll',vote:'Vote in poll',withdraw:'Withdraw vote',close:'Close poll',archive:'Archive poll',restore:'Restore poll',delete:'Delete poll'};
    const d=node('dialog');d.className='account-overlay';d.setAttribute('aria-label',labels[op]);communityPollDialog=d;
    const form=node('form');form.className='account-shell';form.append(node('h2',labels[op]));
    const fields=op==='create'||op==='edit',aud=fields,controls={},chosen=[];
@@ -2846,13 +2846,13 @@ async function prepare(file){
    if(note)form.append(node('p',note));
    function input(label,name,type,value,choices=null){const l=node('label',label),v=node(type==='textarea'?'textarea':choices?'select':'input');v.id='ct-poll-'+name;l.htmlFor=v.id;if(choices){for(const[k,t]of Object.entries(choices)){const o=node('option',t);o.value=k;v.append(o);}}else if(type!=='textarea')v.type=type;v.value=value??'';controls[name]=v;form.append(l,v);return {l,v};}
    if(fields){
-    input('Poll question','prompt','text',p?.prompt??'').v.maxLength=160;
-    const kind=input('Answer type','format','select',p?.format??'single',pollKinds).v;
-    const opts=input('Options (one per line, 2–6)','options','textarea',p?.options.join('\n')??'');opts.v.maxLength=430;
+    if(copy244)form.append(node('p','Create a separate private poll using the question and options. No votes, results or replies are copied. Your original is unchanged.'));input('Poll question','prompt','text',copy244?.prompt??p?.prompt??'').v.maxLength=160;
+    const kind=input('Answer type','format','select',copy244?.format??p?.format??'single',pollKinds).v;
+    const opts=input('Options (one per line, 2–6)','options','textarea',copy244?.options.join('\n')??p?.options.join('\n')??'');opts.v.maxLength=430;
     const toggle=()=>{opts.l.hidden=opts.v.hidden=kind.value==='typed';opts.v.disabled=kind.value==='typed';};kind.onchange=toggle;toggle();
-    input('Show results','afterClose','select',p?.afterClose?'after':'now',{now:'While voting',after:'After voting closes'});
+    input('Show results','afterClose','select',(copy244?.afterClose??p?.afterClose)?'after':'now',{now:'While voting',after:'After voting closes'});
    }
-   if(aud)input('Audience','audience','select',p?.audience??'owner',privatePollAudience);
+   if(aud)input('Audience','audience','select',copy244?'owner':p?.audience??'owner',privatePollAudience);
    if(op==='vote'){
     if(p.format==='typed')input('Your answer','answer','textarea',p.answer??'').v.maxLength=250;
     else{const fs=node('fieldset');fs.append(node('legend',pollKinds[p.format]));for(const [i,t] of p.options.entries()){const v=node('input');v.type=p.format==='single'?'radio':'checkbox';v.name='ct-community-poll-choice';v.id='ct-poll-option-'+i;v.checked=Array.isArray(p.answer)&&p.answer.includes(i);const l=node('label',t);l.htmlFor=v.id;const row=node('div');row.append(v,l);fs.append(row);chosen.push(v);}form.append(fs);}
@@ -2873,7 +2873,7 @@ async function prepare(file){
      payload={action:'community-poll-save',pollId:id,pollRevision:p?.revision??null,operation:op,prompt,format,options,afterClose:fields?controls.afterClose.value==='after':null,audience:aud?controls.audience.value:null,confirmed:true};
     }
     busy=true;save.disabled=cancel.disabled=check.disabled=true;msg.textContent='Saving the exact poll action…';
-    try{const r=await api(payload.action,Object.fromEntries(Object.entries(payload).filter(([k])=>k!=='action')),token);if(!still()||communityPollDialog!==d)return;if(r?.ok!==true||r.data?.id!==id||!groupIdOK(r.data.revision))throw Error('Unavailable');d.close();void loadCommunityPolls(page,false,op==='delete'?null:pollId,null,null,false,browse);}
+    try{const r=await api(payload.action,Object.fromEntries(Object.entries(payload).filter(([k])=>k!=='action')),token);if(!still()||communityPollDialog!==d)return;if(r?.ok!==true||r.data?.id!==id||!groupIdOK(r.data.revision))throw Error('Unavailable');d.close();void loadCommunityPolls(page,false,copy244?id:op==='delete'?null:pollId,null,null,false,browse);}
     catch{if(still()&&communityPollDialog===d){msg.textContent='The poll or your access changed. Close and reopen the current poll.';cancel.disabled=false;}}finally{busy=false;}
    };
   }
@@ -2899,7 +2899,9 @@ async function prepare(file){
     else{card.append(node('p',p.participants+' participants'));if(p.counts){const ul=node('ul');p.counts.forEach((n,i)=>ul.append(node('li',p.options[i]+' · '+n)));card.append(ul);}}
     if(!pollId){const open=postButton('Open poll',()=>loadCommunityPolls(page,false,p.id,null,null,false,browse));open.dataset.ctQuestionOpen102='true';card.append(open);}
     if(p.status==='open'){card.append(postButton(p.answer===null?'Vote':'Change vote',()=>edit('vote',p)));if(p.answer!==null)card.append(postButton('Withdraw vote',()=>edit('withdraw',p)));}
-    if(p.own){if(p.editable)card.append(postButton('Edit poll',()=>edit('edit',p)));if(p.status==='open')card.append(postButton('Close poll',()=>edit('close',p)));if(p.status==='closed')card.append(postButton('Archive poll',()=>edit('archive',p)));if(p.status==='archived')card.append(postButton('Restore poll',()=>edit('restore',p)),postButton('Delete poll',()=>edit('delete',p)));if(p.textRepliesAvailable)card.append(postButton('View text replies',()=>loadCommunityPolls(page,false,p.id,0,p.revision,false,browse)));}
+    if(p.own){if(p.editable)card.append(postButton('Edit poll',()=>edit('edit',p)));
+    postIconPaths.pollCopy244='<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>';let checking244=false;
+    const copyNote=node('p');copyNote.setAttribute('role','status');const duplicate=friendCommand204('Duplicate private poll','pollCopy244',async()=>{if(!still()||communityPollDialog||checking244||!card.isConnected)return;checking244=true;duplicate.disabled=true;copyNote.textContent='Checking the saved poll…';try{const exact=x=>validCommunityPoll(x)&&x.id===p.id&&x.revision===p.revision&&x.own===true&&x.prompt===p.prompt&&x.format===p.format&&x.audience===p.audience&&x.status===p.status&&x.afterClose===p.afterClose&&JSON.stringify(x.options)===JSON.stringify(p.options);const r=await api('community-poll-read',{pollId:p.id},token);if(!still()||!card.isConnected||r?.ok!==true||!exact(r.data?.poll))throw Error();const gate=await api('status',{},token);if(!still()||!card.isConnected||gate?.ok!==true||gate.expires_at*1000!==expires)throw Error();const again=await api('community-poll-read',{pollId:p.id},token);if(!still()||!card.isConnected||again?.ok!==true||!exact(again.data?.poll))throw Error();copyNote.textContent='Original saved poll confirmed.';edit('create',null,{prompt:[...p.prompt].slice(0,154).join('').trimEnd()+' copy',format:p.format,options:[...p.options],afterClose:p.afterClose});}catch{if(still()&&card.isConnected)copyNote.textContent='The saved poll changed or is unavailable. Reopen it before duplicating.';}finally{checking244=false;if(still()&&card.isConnected)duplicate.disabled=false;}},true);card.append(duplicate,copyNote);if(p.status==='open')card.append(postButton('Close poll',()=>edit('close',p)));if(p.status==='closed')card.append(postButton('Archive poll',()=>edit('archive',p)));if(p.status==='archived')card.append(postButton('Restore poll',()=>edit('restore',p)),postButton('Delete poll',()=>edit('delete',p)));if(p.textRepliesAvailable)card.append(postButton('View text replies',()=>loadCommunityPolls(page,false,p.id,0,p.revision,false,browse)));}
     listing.append(card);
    }
    if(!items.length)listing.append(node('p','No private polls yet.'));memberOutput.append(listing);controls102?.restore();
