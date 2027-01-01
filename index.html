@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-F652KmiNzn3LFXHEyG5+NtoEeOxlnQb2XgVgM44hiAQ='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-obz8AYMnM9Tlk4tHdB+LWrKA8CTpTKaAM0JQE3MmXKc='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -4356,6 +4356,10 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  }
  function groupEventLocalDate324(raw){const d=new Date(raw);if(!Number.isFinite(d.getTime()))return '';return String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
  // CT317 private group Events: only exact applied Events and current membership, no shared legacy event rows.
+  const eventText337=(x,n,min=0,multi=false)=>typeof x==='string'&&x.trim()===x&&[...x].length>=min&&[...x].length<=n&&!(multi?/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ud800-\udfff]/u:/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u).test(x);
+  const eventUtc337=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:00Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().replace('.000','')===x&&x>='2020-01-01T00:00:00Z';
+  const validEventFields337=x=>eventText337(x.title,100,1)&&eventText337(x.details,1200,0,true)&&eventText337(x.location,160)&&eventUtc337(x.startsAt)&&(x.endsAt===null||eventUtc337(x.endsAt)&&Date.parse(x.endsAt)>Date.parse(x.startsAt)&&Date.parse(x.endsAt)-Date.parse(x.startsAt)<=31*86400000)&&(x.capacity===null||Number.isSafeInteger(x.capacity)&&x.capacity>=1&&x.capacity<=999);
+  const validEventRead337=(d,scope)=>gdExact112(d,['groupId','designRevision','membershipRevision','owner','events'])&&d.groupId===scope.groupId&&d.designRevision===scope.designRevision&&gdUuid112(d.membershipRevision)&&typeof d.owner==='boolean'&&Array.isArray(d.events)&&d.events.length<=24&&new Set(d.events.map(r=>r.id)).size===d.events.length&&d.events.every(r=>gdExact112(r,['id','revision','title','details','location','startsAt','endsAt','capacity','goingCount','ownGoing','ownRsvpRevision','editable'])&&gdUuid112(r.id)&&gdUuid112(r.revision)&&validEventFields337(r)&&Number.isSafeInteger(r.goingCount)&&r.goingCount>=0&&r.goingCount<=1000&&(r.capacity===null||r.goingCount<=r.capacity)&&typeof r.ownGoing==='boolean'&&(r.ownRsvpRevision===null||gdUuid112(r.ownRsvpRevision))&&(!r.ownGoing||r.ownRsvpRevision!==null&&r.goingCount>0)&&r.editable===d.owner);
  function groupEvents317(host,scope,token,still,calendarEnabled325=false,readApplied325=null){
   let saved=null,seq=0,busy=false,invalid=false,last=0,checking=false,filter={query:'',view:'all',from:'',through:''};
   const current=()=>!invalid&&still()&&!document.hidden&&token===grant&&host.isConnected;
@@ -4365,10 +4369,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   const find=postButton('Filter events',()=>{if(!current()||!saved||parityDialog)return;parityOverlay('Filter group events',current,({body,foot,live,close})=>{const query=parityField(body,'Search events','search',null,filter.query),view=parityField(body,'Show','text',[['all','All events'],['going','I’m going'],['hosted','I’m hosting']],filter.view),from=parityField(body,'From (local date)','date',null,filter.from),through=parityField(body,'Through (local date)','date',null,filter.through);query.maxLength=100;const msg=node('p');msg.setAttribute('role','status');body.append(node('p','Date filters match the event’s displayed local start date. The saved UTC date and time are not changed.'),msg);foot.append(postButton('Apply filters',()=>{if(!live())return;if(from.value&&through.value&&from.value>through.value){msg.textContent='Choose an end date on or after the start date.';return;}filter={query:query.value.trim(),view:view.value,from:from.value,through:through.value};close();paint();}));});});
   const reset=postButton('Clear event filters',()=>{filter={query:'',view:'all',from:'',through:''};paint();}),reload=postButton('Check group events',()=>void refresh());const tools=node('div');tools.className='ct-post-tools';tools.append(create,find,reset,reload);host.replaceChildren(node('h3','Group events'),node('p','Events stay inside this group. The current group owner manages events; current permitted group members can RSVP. Dates are entered in UTC and displayed in your local time.'),tools,status,list);
   const inputs=['title','details','location','startsAt','endsAt','capacity'];
-  const textOK=(x,n,min=0,multi=false)=>typeof x==='string'&&x.trim()===x&&[...x].length>=min&&[...x].length<=n&&!(multi?/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\ud800-\udfff]/u:/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u).test(x);
-  const utc=x=>typeof x==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:00Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString().replace('.000','')===x&&x>='2020-01-01T00:00:00Z';
-  const validFields=x=>textOK(x.title,100,1)&&textOK(x.details,1200,0,true)&&textOK(x.location,160)&&utc(x.startsAt)&&(x.endsAt===null||utc(x.endsAt)&&Date.parse(x.endsAt)>Date.parse(x.startsAt)&&Date.parse(x.endsAt)-Date.parse(x.startsAt)<=31*86400000)&&(x.capacity===null||Number.isSafeInteger(x.capacity)&&x.capacity>=1&&x.capacity<=999);
-  const valid=d=>gdExact112(d,['groupId','designRevision','membershipRevision','owner','events'])&&d.groupId===scope.groupId&&d.designRevision===scope.designRevision&&gdUuid112(d.membershipRevision)&&typeof d.owner==='boolean'&&Array.isArray(d.events)&&d.events.length<=24&&new Set(d.events.map(r=>r.id)).size===d.events.length&&d.events.every(r=>gdExact112(r,['id','revision','title','details','location','startsAt','endsAt','capacity','goingCount','ownGoing','ownRsvpRevision','editable'])&&gdUuid112(r.id)&&gdUuid112(r.revision)&&validFields(r)&&Number.isSafeInteger(r.goingCount)&&r.goingCount>=0&&r.goingCount<=1000&&(r.capacity===null||r.goingCount<=r.capacity)&&typeof r.ownGoing==='boolean'&&(r.ownRsvpRevision===null||gdUuid112(r.ownRsvpRevision))&&(!r.ownGoing||r.ownRsvpRevision!==null&&r.goingCount>0)&&r.editable===d.owner);
+  const validFields=validEventFields337,valid=d=>validEventRead337(d,scope);
   async function read(ok){const r=await api('group-events317-read',scope,token);if(!ok()||r?.ok!==true||!valid(r.data))throw Error();return r.data;}
   function paint(){if(!current()||!saved)return;list.replaceChildren();create.hidden=!saved.owner;create.disabled=busy;const q=filter.query.toLocaleLowerCase('en-GB');const found=saved.events.filter(r=>(!q||(r.title+' '+r.details+' '+r.location).toLocaleLowerCase('en-GB').includes(q))&&(filter.view==='all'||filter.view==='going'&&r.ownGoing||filter.view==='hosted'&&r.editable)&&(!filter.from||groupEventLocalDate324(r.startsAt)>=filter.from)&&(!filter.through||groupEventLocalDate324(r.startsAt)<=filter.through));status.textContent=found.length+' of '+saved.events.length+' current group events.';if(!found.length)list.append(node('p',saved.events.length?'No events match your filters.':'No group events yet.'));
    for(const r of found){const card=node('article');card.className='member-card';const actions=node('div');actions.className='ct-post-tools';card.append(node('h4',r.title),clockNode116('p',new Date(r.startsAt),'','','event',r.endsAt?new Date(r.endsAt):null),node('small','UTC: '+r.startsAt.replace('T',' ').replace(':00Z','')+(r.endsAt?' – '+r.endsAt.replace('T',' ').replace(':00Z',''):'')),node('p',r.details||'No details entered.'),r.location?node('p',r.location):node('span'),node('p',r.goingCount+' going'+(r.capacity===null?'':' / '+r.capacity)),actions);
@@ -4494,6 +4495,55 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
  function ctHomeLink(label,route,description=''){
   const a=node('a');a.href='#'+route;a.className='community-shortcut';a.append(node('strong',label));if(description)a.append(node('span',description));return a;
  }
+ function homeUpcoming337(box,still,token){
+  const status=node('p','Checking upcoming group events…'),rows=node('div');status.setAttribute('role','status');
+  postIconPaths.upcomingRefresh337='<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/><path d="M4 13a8 8 0 0 0 2 4"/>';
+  const reload=friendCommand204('Refresh upcoming events','upcomingRefresh337',()=>void refresh());reload.type='button';
+  box.append(node('p','A look at the next three upcoming events from the first three currently joined groups. Open Events for other groups.'),reload,status,rows,ctHomeLink('Open group events','events'));
+  let serial=0,busy=false,opening=false,last=0,stopped=false,timer=null,watch=null,painted=null;
+  const live=()=>!stopped&&still()&&!document.hidden&&grant===token&&box.isConnected;
+  function empty(message){rows.replaceChildren();painted=null;status.textContent=message;last=0;}
+  async function groups(ok){const r=await api('read',{kind:'groups',id:null},token);if(!ok()||!validSavedHubGroups(r))throw Error();return r.data;}
+  async function check(ok){const r=await api('status',{},token);if(!ok()||r?.ok!==true||r.expires_at*1000!==expires)throw Error();}
+  async function applied(g,ok){const r=await api('applied-group-read199',{groupId:g.id},token),d=r?.data;if(!ok()||r?.ok!==true||!gdExact112(d,['groupId','revision','design','pictures'])||d.groupId!==g.id||!gdUuid112(d.revision)||!validGroupDesign112(d.design)||!d.design.menu.some(x=>x.kind==='builtin'&&x.name==='Events'&&x.enabled===true))throw Error();return d;}
+  async function eventList(g,ok){
+   const d=await applied(g,ok),scope={groupId:g.id,designRevision:d.revision};
+   const read=async()=>{const r=await api('group-events317-read',scope,token);if(!ok()||r?.ok!==true||!validEventRead337(r.data,scope))throw Error();return r.data;};
+   const first=await read(),fresh=await read(),again=await applied(g,ok);
+   if(!ok()||!sameDesign112(first,fresh)||!sameDesign112(d,again))throw Error();
+   return {group:g,revision:d.revision,membership:fresh.membershipRevision,events:fresh.events};
+  }
+  const schedule=()=>{clearTimeout(timer);if(live())timer=setTimeout(()=>void refresh(),8000);};
+  async function open(entry,button){if(!live()||opening||!button.isConnected)return;const n=++serial;busy=opening=true;reload.disabled=button.disabled=true;clearTimeout(timer);
+   const ok=()=>live()&&n===serial;try{
+    const a=await groups(ok),g=a.find(x=>x.id===entry.group.id&&x.title===entry.group.title);if(!g)throw Error();
+    const fresh=await eventList(g,ok),match=fresh.events.find(e=>e.id===entry.event.id&&e.revision===entry.event.revision&&e.title===entry.event.title&&e.startsAt===entry.event.startsAt&&e.endsAt===entry.event.endsAt);
+    await check(ok);const b=await groups(ok);if(!ok()||!sameDesign112(a,b)||fresh.revision!==entry.revision||fresh.membership!==entry.membership||!match||Date.parse(match.startsAt)<Date.now())throw Error();
+    void loadMember('group',g.id,'all','about',null,null,'Events');
+   }catch{if(ok())empty('This event or group access changed. Refresh upcoming events to check again.');}
+   finally{if(ok()){busy=opening=false;reload.disabled=false;if(button.isConnected)button.disabled=false;schedule();}}
+  }
+  async function refresh(){
+   if(!live()||busy)return;const n=++serial;busy=true;reload.disabled=true;clearTimeout(timer);
+   const ok=()=>live()&&n===serial;
+   try{const a=await groups(ok);const selected=a.slice(0,3);await check(ok);
+    const result=await Promise.allSettled(selected.map(g=>eventList(g,ok)));
+    const b=await groups(ok);await check(ok);if(!ok()||!sameDesign112(a,b))throw Error();
+    const admitted=result.filter(x=>x.status==='fulfilled').map(x=>x.value),unavailable=result.length-admitted.length;
+    const upcoming=admitted.flatMap(v=>v.events.filter(e=>Date.parse(e.startsAt)>=Date.now()).map(event=>({group:v.group,revision:v.revision,membership:v.membership,event:{id:event.id,revision:event.revision,title:event.title,startsAt:event.startsAt,endsAt:event.endsAt}}))).sort((a,b)=>a.event.startsAt.localeCompare(b.event.startsAt)||a.group.id.localeCompare(b.group.id)||a.event.id.localeCompare(b.event.id)).slice(0,3);
+    // Do not retain older content or hidden details; only render permitted title, time and group.
+    const next=JSON.stringify(upcoming);if(next!==painted){painted=next;rows.replaceChildren();
+    for(const entry of upcoming){const card=node('article');card.className='member-card';const openBtn=postButton('Open group events',()=>void open(entry,openBtn));card.append(node('h4',entry.event.title),node('small',entry.group.title),clockNode116('p',new Date(entry.event.startsAt),'','','event',entry.event.endsAt?new Date(entry.event.endsAt):null),openBtn);rows.append(card);}}
+    const message=(upcoming.length?upcoming.length+' upcoming event'+(upcoming.length===1?'':'s')+' shown. ':selected.length?'No upcoming events found in checked groups. ':'No current joined groups. ')+admitted.length+' of '+selected.length+' checked group'+(selected.length===1?'':'s')+' have verified Events access.'+(unavailable?' Some group events could not be checked.':'')+(a.length>selected.length?' More groups are available on Events.':'');if(status.textContent!==message)status.textContent=message;
+    last=performance.now();
+   }catch{if(ok())empty('Current upcoming events could not be verified. Refresh to try again.');}
+   finally{if(ok()){busy=false;reload.disabled=false;schedule();}}
+  }
+  function clean(){serial++;busy=opening=false;clearTimeout(timer);clearInterval(watch);document.removeEventListener('visibilitychange',hide);watch=null;}
+  function hide(){if(document.hidden){serial++;busy=opening=false;clearTimeout(timer);empty('Refresh upcoming events to check current access.');reload.disabled=false;}else if(live())void refresh();}
+  document.addEventListener('visibilitychange',hide);watch=setInterval(()=>{if(!box.isConnected||token!==grant){if(box.isConnected)empty('Refresh upcoming events to check current access.');stopped=true;clean();return;}if(!live()||last&&performance.now()-last>12000)empty('Refresh upcoming events to check current access.');},1000);
+  void refresh();
+ }
  async function loadHome96(){
   if(!active()||document.hidden)return;
   clearMember();memberArea.hidden=false;
@@ -4506,9 +4556,9 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   const start=node('section');start.className='member-card';const choices=node('nav');choices.className='community-shortcuts';choices.setAttribute('aria-label','First steps');choices.append(ctHomeLink('Find a group','groups'),ctHomeLink('Find someone you know','friends'));
   start.append(node('h3','New here?'),node('p','Choose a place to start. You can always find both pages in the menu.'),choices,postButton('Skip for now',()=>{if(still()){start.remove();shortcuts.querySelector('a')?.focus();}}));
   const groups=node('section');groups.className='member-card home-joined-groups';groups.setAttribute('aria-label','Your groups');groups.append(node('h3','Your groups'));const groupOutput=node('div','Checking your groups…');groupOutput.setAttribute('role','status');groups.append(groupOutput);
-  const upcoming=node('section');upcoming.className='member-card';upcoming.setAttribute('aria-label','Coming up');upcoming.append(node('h3','Coming up'),node('p','See upcoming events in your joined groups. Open Events to choose a current group. The combined calendar is not connected yet.'),ctHomeLink('Open group events','events'));
+  const upcoming=node('section');upcoming.className='member-card';upcoming.setAttribute('aria-label','Coming up');upcoming.append(node('h3','Coming up'));
   const latest=node('section');latest.className='community-latest';latest.setAttribute('aria-label','Latest posts');latest.append(node('h3','Latest posts'),node('p','A quick look at up to three posts you can see.'));const posts=node('div','Checking current posts…');posts.setAttribute('role','status');latest.append(posts,ctHomeLink('See all posts in the Feed','feed'));
-  home.append(welcome,shortcuts,start,groups,upcoming,latest);memberOutput.append(home);
+  home.append(welcome,shortcuts,start,groups,upcoming,latest);memberOutput.append(home);homeUpcoming337(upcoming,still,token);
   const check=async()=>{const r=await api('status',{},token);if(!still()||r?.ok!==true||r.expires_at*1000!==expires)throw Error('Unavailable');};
   const groupListOK=x=>Array.isArray(x)&&x.length<=50&&new Set(x.map(g=>g?.id)).size===x.length&&x.every(g=>g&&Object.keys(g).sort().join(',')==='id,title'&&groupIdOK(g.id)&&typeof g.title==='string'&&g.title.length<=120);
   const dateOK=d=>typeof d==='string'&&Number.isFinite(Date.parse(d));
