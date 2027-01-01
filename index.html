@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-ji4Fv/HSBQ9PuDKxHGpmhKPK1S3P5CrHYYU7kLwsBt4='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-hU9TYT650fmJgxIFkwsjGMfg8+KtEyfyAP7Q809YXjs='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -7674,9 +7674,35 @@ async function canonicalizeVoiceBlob292(blob,{AudioContext,OfflineAudioContext,s
  }
  function dockRoomError279(x){if(!sameDock276(x))return;clearTimeout(messengerWatch276);x.data=null;x.writer=false;x.pending=null;x.draft='';body276.replaceChildren(node('p','Group chat is unavailable. Close and reopen it to check your current group access.'));}
  async function dockRoomRead279(x,p=x.page){await x.group.check();if(!groupDockLive279(x))throw Error();const r=await api('group-room277-read',{groupId:x.group.id,designRevision:x.group.designRevision,page:p},x.token);if(!groupDockLive279(x)||r?.ok!==true||!roomValid279(r.data,x.group,p))throw Error();return r.data;}
+ function groupTextActions330(x,d,message,row,room,note){
+  const wrap=node('div');wrap.className='ct-text-actions329';
+  const trigger=postTool('Message actions','dots',()=>{if(!groupDockLive279(x)||!row.isConnected)return;const was=menu.hidden;for(const other of room.querySelectorAll('.ct-text-menu329:not([hidden])')){other.hidden=true;other.previousElementSibling?.setAttribute('aria-expanded','false');}menu.hidden=!was;trigger.setAttribute('aria-expanded',String(was));});
+  trigger.classList.add('ct-chat-edit306');trigger.setAttribute('aria-expanded','false');
+  const menu=node('div');menu.className='ct-text-menu329';menu.hidden=true;menu.setAttribute('aria-label','Group message text actions');
+  const close=()=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');};
+  menu.append(postButton('Copy message text',()=>void action(false)));if(x.writer)menu.append(postButton('Quote text in draft',()=>void action(true)));wrap.append(trigger,menu);row.append(wrap);
+  wrap.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){e.stopPropagation();close();trigger.focus();}});
+  async function action(quote){
+   if(!groupDockLive279(x)||!row.isConnected||x.data!==d||x.busy)return;
+   const input=body276.querySelector('.ct-room-compose279 textarea'),draft=x.draft;
+   if(quote&&(!x.writer||x.pending||!input||input.disabled)){note.textContent='Finish your current message before quoting.';return;}
+   const ticket=x.messageAction330=(x.messageAction330||0)+1,page=x.page;close();note.textContent='Checking current group message…';
+   const live=()=>groupDockLive279(x)&&row.isConnected&&x.data===d&&x.page===page&&!x.busy&&x.messageAction330===ticket;
+   try{
+    let fresh;try{fresh=await dockRoomRead279(x,page);}catch{if(live())dockRoomError279(x);return;}if(!live())return;
+    if(fresh.membershipRevision!==d.membershipRevision){dockRoomError279(x);return;}
+    if(!fresh.items.some(m=>m.id===message.id&&sameDesign112(m,message)))throw Error();
+    if(quote){const w=await api('writer-check',{kind:'group',id:x.group.id},x.token);if(!live()||w?.ok!==true||w.enabled!==true||w.kind!=='group'||w.id!==x.group.id||!x.writer||x.pending||!input.isConnected||input.disabled||x.draft!==draft||input.value!==draft)throw Error();
+     const value='“'+message.body+'”'+(draft?' — '+draft:'');
+     if(value.length>500||!roomText279(value)){note.textContent='This quote and draft exceed the group message limit. Copy the text or shorten your draft first.';return;}
+     input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();input.setSelectionRange(value.length,value.length);note.textContent='Quoted as editable text in your draft. Nothing sent.';
+    }else{await navigator.clipboard.writeText(message.body);if(live())note.textContent='Message text copied.';}
+   }catch{if(live())note.textContent='Group message or draft changed, or copying was unavailable. Refresh and try again.';}
+  }
+ }
  function dockRoomPaint279(x){
   if(!groupDockLive279(x)||!x.data)return;const d=x.data;body276.replaceChildren(node('h2',x.group.subject),node('p','Messages here are only for current permitted members of this group.'));
-  const room297=node('div');room297.className='ct-direct-bubbles289';room297.setAttribute('aria-label','Group conversation messages');for(const m of [...d.items].reverse()){const card=node('article');card.className='ct-direct-bubble289';card.dataset.own=String(m.own);card.append(node('strong',m.own?'You':m.author_name||'Group member'),node('p',m.body),clockNode116('small',m.created_at));room297.append(card);}if(!d.items.length)room297.append(node('p','No messages in this group yet.'));body276.append(room297);room297.scrollTop=room297.scrollHeight;
+  const actionNote330=node('p');actionNote330.setAttribute('role','status');const room297=node('div');room297.className='ct-direct-bubbles289';room297.setAttribute('aria-label','Group conversation messages');for(const m of [...d.items].reverse()){const card=node('article');card.className='ct-direct-bubble289';card.dataset.own=String(m.own);card.append(node('strong',m.own?'You':m.author_name||'Group member'),node('p',m.body),clockNode116('small',m.created_at));groupTextActions330(x,d,m,card,room297,actionNote330);room297.append(card);}if(!d.items.length)room297.append(node('p','No messages in this group yet.'));body276.append(room297,actionNote330);room297.scrollTop=room297.scrollHeight;
   const pages=node('div');pages.className='ct-messenger-tools276 ct-chat-pages297';const older=postButton('Older messages',()=>{if(groupDockLive279(x)&&!x.busy&&d.more){x.page++;void dockRoomRefresh279(x);}}),newer=postButton('Newer messages',()=>{if(groupDockLive279(x)&&!x.busy&&x.page>0){x.page--;void dockRoomRefresh279(x);}});older.disabled=!d.more||x.busy;newer.disabled=x.page===0||x.busy;pages.append(older,newer);body276.insertBefore(pages,room297);
   if(!x.writer){body276.append(node('p','You can read this group chat. Sending is not available to your current group access.'));return;}
   const form=node('form'),label=node('label','Message'),input=node('textarea'),status=node('p'),send=postButton(x.pending?'Retry same message':'Send message',()=>{});form.className='ct-room-compose279';input.maxLength=500;input.rows=1;input.value=x.draft;label.append(input);status.setAttribute('role','status');status.textContent=x.pending?'Previous send not confirmed. Retry the same message or close and reopen.':'';send.type='submit';send.disabled=x.busy||!roomText279(x.draft);input.disabled=x.busy||!!x.pending;input.oninput=()=>{if(groupDockLive279(x)&&!x.pending){x.draft=input.value;send.disabled=!roomText279(x.draft);}};form.append(label,send,status);body276.append(form);
