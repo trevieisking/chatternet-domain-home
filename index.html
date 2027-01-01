@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-GPd31eBnagDY0YifV0u9kThZIVHp26f1lBy/6fgtKTc='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-cdJGVB/v6TuXsPQmq9OrXZl+rWAuvqbY/MhJowjeITc='; img-src data: blob:; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -2842,23 +2842,39 @@ return {musicLinkPlacementRequest,validMusicLinkPlacementResult};})();
  }
 
  postIconPaths.groupPhoto308='<path d="M3 5h14v14H3zM3 15l4-4 3 3 3-4 4 5M20 4v8m-4-4h8"/>';
- async function openGroupPhotoCreate308(group,token,still,done){
-  if(!still()||parityDialog)return;let scope,prepared,choices;
+ function openGroupPhotoCreate308(group,token,still,done){
+  if(!still()||parityDialog)return;let scope,prepared,choices=[];
   const validPrepare=d=>gdExact112(d,['groupId','designRevision','membershipRevision'])&&d.groupId===group&&d.designRevision===scope.designRevision&&gdUuid112(d.membershipRevision);
   const prepare=async()=>{const r=await api('group-photo308-prepare',scope,token);if(!still()||r?.ok!==true||!validPrepare(r.data))throw Error();return r.data;};
   const gallery=async(ok)=>{const r=await api('own-gallery-list',{},token);if(!ok()||r?.ok!==true||!galleryChoices193(r.data))throw Error();return r.data;};
-  try{scope=await appliedMedia288(group,token,still);const check=await api('writer-check',{kind:'group',id:group},token);if(!still()||check?.ok!==true||check.enabled!==true||check.kind!=='group'||check.id!==group)throw Error();prepared=await prepare();if(!sameDesign112(prepared,await prepare())||!still())throw Error();choices=await gallery(still);}catch{if(still())memberFeedback.textContent='Photo posting is unavailable. Check your group membership and applied Media setting.';return;}
   parityOverlay('Add group photo post',still,({body,foot,live,close})=>{
    body.append(node('p','Choose an existing private gallery picture and write a caption. One new post and its photo are saved together only when you confirm. Current permitted group members can see it.'));
    const caption=parityField(body,'Post text','textarea');caption.maxLength=2000;caption.rows=4;
-   const picker=parityField(body,'Gallery photo','text',[['','Choose a saved photo']],''),preview=node('div'),confirm=parityField(body,'I confirm sharing this photo with this group','checkbox'),note=node('p','Choose your saved photo.');confirm.disabled=true;note.setAttribute('role','status');body.append(preview);foot.append(note);
-   for(const row of choices){const opt=node('option',row.caption||row.alt||'Gallery photo');opt.value=row.id;picker.append(opt);}if(!choices.length)note.textContent='No saved gallery photos yet. Cancel and choose Upload photo from device in Group Media to add one privately first.';
+   const picker=parityField(body,'Gallery photo','text',[['','Choose a saved photo']],''),preview=node('div'),confirm=parityField(body,'I confirm sharing this photo with this group','checkbox'),note=node('p','Checking your group and gallery access…');confirm.disabled=picker.disabled=caption.disabled=true;note.setAttribute('role','status');note.setAttribute('aria-live','polite');body.prepend(note);body.append(preview);
+   let stage='group design',ready=false,loading=false;
+   const retry=postButton('Retry access check',()=>void initialize());retry.hidden=true;body.insertBefore(retry,caption.closest('label'));
+   async function initialize(){
+    if(!live()||loading||ready)return;loading=true;retry.hidden=true;stage='group design';note.textContent='Checking your applied group Media setting…';
+    try{
+     scope=await appliedMedia288(group,token,live);if(!live())return;
+     stage='posting permission';note.textContent='Checking your current posting permission…';
+     const check=await api('writer-check',{kind:'group',id:group},token);if(!live())return;if(check?.ok!==true||check.enabled!==true||check.kind!=='group'||check.id!==group)throw Error();
+     stage='group photo permission';note.textContent='Checking permission to share photos in this group…';
+     prepared=await prepare();if(!live()||!sameDesign112(prepared,await prepare())||!live())throw Error();
+     stage='private gallery';note.textContent='Loading your private gallery photos…';
+     choices=await gallery(live);if(!live())return;
+     for(const row of choices){const opt=node('option',row.caption||row.alt||'Gallery photo');opt.value=row.id;picker.append(opt);}
+     ready=true;picker.disabled=caption.disabled=false;note.textContent=choices.length?'Choose your saved photo.':'No saved gallery photos yet. Cancel and choose Upload photo from device in Group Media to add one privately first.';
+    }catch{if(live()){note.textContent='Photo posting is unavailable: could not verify '+stage+'. Retry, or cancel and reopen Media.';retry.hidden=false;}}
+    finally{loading=false;}
+   }
+   queueMicrotask(()=>void initialize());
    let selected=null,url=null,busy=false,pending=null,serial=0,timer=null,last=0,checking=false;
    const drop=()=>{clearInterval(timer);timer=null;if(url){if(galleryComposerURL193===url)galleryComposerURL193=null;dropGallery193(url);url=null;}preview.replaceChildren();};
    const clean=()=>{serial++;drop();document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',clean);};
    const hide=()=>{if(document.hidden){clean();if(parityDialog)clearParityDialog();}};
    document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',clean,{once:true});preview.closest('dialog')?.addEventListener('close',clean,{once:true});
-   const can=()=>live()&&!busy&&(!!pending||selected&&confirm.checked&&caption.value.trim().length>0&&caption.value.trim().length<=2000);
+   const can=()=>live()&&ready&&!busy&&(!!pending||selected&&confirm.checked&&caption.value.trim().length>0&&caption.value.trim().length<=2000);
    const enable=()=>{save.disabled=!can();};caption.oninput=confirm.onchange=enable;
    const verify=async(row,ok)=>{if(!sameDesign112(await prepare(),prepared)||!ok())throw Error();const rows=await gallery(ok);if(!rows.some(x=>JSON.stringify(x)===JSON.stringify(row)))throw Error();};
    const invalidate=msg=>{serial++;drop();selected=null;picker.value='';confirm.checked=false;confirm.disabled=true;enable();if(live())note.textContent=msg;};
