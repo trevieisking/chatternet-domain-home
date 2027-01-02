@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-iz/3j8FkXAjo/ElHgWOiFljsGFSmH0DBO9LvM6WtLhE='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-4WR6vNnmdskQvwCnh4GEZCU4hvteVtS4qH6goJkvhQQ='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -1328,6 +1328,15 @@ dialog.ct-chat-photo-viewer346{background:#f8f5fc!important;color:#251b48!import
 #member-output .ct-profile-standard357 .ct-profile-toolbar358{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:.45rem;border:1px solid var(--line);border-radius:.7rem;margin:.5rem 0 .7rem;min-width:0;background:#fff}
 #member-output .ct-profile-standard357 .ct-profile-toolbar358>:is(.sample-profile-tabs,.sample-profile-actions,.account-actions){display:contents!important;margin:0!important;padding:0!important;border:0!important}
 #member-output .ct-profile-standard357 .ct-profile-toolbar358 button[aria-label]:has(svg){margin:0!important}
+</style><style data-ct-events-standard359>
+#member-output>.ct-events-toolbar359{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;min-width:0;background:#fff;border:1px solid var(--line);border-radius:.7rem;padding:.45rem;margin:.35rem 0 .7rem}
+#member-output:has(>.ct-events-toolbar359) button[aria-label]:has(svg){display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 44px!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:8px!important;margin:0 .35rem .35rem 0!important;gap:0!important;border-radius:9px!important;box-sizing:border-box}
+#member-output:has(>.ct-events-toolbar359) button[aria-label]:has(svg)>svg{width:22px!important;height:22px!important;flex:none!important}
+#member-output:has(>.ct-events-toolbar359) button[aria-label]:has(svg)>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+#member-output:has(>.ct-events-toolbar359) button[aria-label]:has(svg)[hidden]{display:none!important}
+#member-output:has(>.ct-events-toolbar359) button[aria-pressed=true]{background:#6844b4!important;color:white!important;border-color:#6844b4!important}
+#member-output>.ct-events-toolbar359 button[aria-label]:has(svg){margin:0!important}
+#member-area:has(#member-output>.ct-events-toolbar359)>.account-actions,#member-area:has(#member-output>.ct-events-toolbar359) #mobile-quick286{display:none!important}
 </style></head>
 <body><a class="skip" href="#community-main">Skip to content</a><header class="brandbar"><div class="wrap header">
 <a href="#home" class="brand ct-brand313" aria-label="Chatternet by Chatterfriends"><img src="/brand/chatternet-icon-192-v1.png" alt="" width="44" height="44"><span class="ct-brand-name313"><strong>Chatternet</strong><small>Chatterfriends</small></span></a>
@@ -4595,18 +4604,21 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   void refresh();
  }
 
- function eventGroupEntry327(host,still,token){
+ postIconPaths.eventCalendar359='<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 5h6m-3-3v6"/>';
+ postIconPaths.eventSave359='<path d="M4 3h13l3 3v15H4zM8 3v7h8V3M8 21v-7h8v7"/>';
+ postIconPaths.eventPublish359='<path d="M12 3v13m-5-8 5-5 5 5M4 15v6h16v-6"/>';
+ function eventGroupEntry327(host,still,token,toolbar359=null){
   const box=node('section');box.className='member-card';box.setAttribute('aria-label','Your group events');const note=node('p','Checking your joined groups…'),rows=node('div');note.setAttribute('role','status');
   let serial=0,busy=false;
   postIconPaths.eventReload327='<path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/><path d="M4 13a8 8 0 0 0 2 4"/>';const reload=friendCommand204('Refresh joined groups','eventReload327',()=>void refresh());reload.type='button';
-  box.append(node('h3','Your group events'),node('p','Open Events directly inside one of your current joined groups. Group members can use the existing event and RSVP tools there when the owner has enabled Events.'),reload,note,rows);host.append(box);
+  box.append(node('h3','Your group events'),node('p','Open Events directly inside one of your current joined groups. Group members can use the existing event and RSVP tools there when the owner has enabled Events.'),...(toolbar359?[]:[reload]),note,rows);host.append(box);if(toolbar359)toolbar359.append(reload);
   const live=()=>still()&&token===grant&&!document.hidden&&box.isConnected;
   async function check(){const r=await api('status',{},token);if(!live()||r?.ok!==true||r.expires_at*1000!==expires)throw Error();}
   async function groups(){const r=await api('read',{kind:'groups',id:null},token);if(!live()||!validSavedHubGroups(r))throw Error();return r.data;}
   async function refresh(){if(!live()||busy)return;const n=++serial;busy=true;reload.disabled=true;rows.replaceChildren();note.textContent='Checking your joined groups…';try{
    const a=await groups();await check();const b=await groups();if(!live()||n!==serial||!sameDesign112(a,b))throw Error();
    note.textContent=b.length?b.length+' current joined group'+(b.length===1?'':'s')+'.':'No current joined groups.';
-   for(const g of b){const card=node('article');card.className='member-card';const open=postButton('Open group events',async()=>{
+   for(const g of b){const card=node('article');card.className='member-card';const open=friendCommand204('Open group events','open',async()=>{
      if(!live()||busy||!card.isConnected||n!==serial)return;busy=true;reload.disabled=true;open.disabled=true;note.textContent='Checking this group’s Events access…';
      try{const fresh=await groups();if(!live()||!fresh.some(x=>x.id===g.id&&x.title===g.title))throw Error();
       const r=await api('applied-group-read199',{groupId:g.id},token);const d=r?.data;if(!live()||r?.ok!==true||!gdExact112(d,['groupId','revision','design','pictures'])||d.groupId!==g.id||!gdUuid112(d.revision)||!validGroupDesign112(d.design)||!d.design.menu.some(x=>x.kind==='builtin'&&x.name==='Events'&&x.enabled===true))throw Error();
@@ -4618,24 +4630,30 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
   void refresh();
  }
  function events105(state,still,groupTitle,host=memberOutput,embedded269=false){
+  const global359=!groupTitle&&host===memberOutput;
   host.append(node('h2',groupTitle?'Group events':'Events'));if(groupTitle)host.append(...(embedded269?[]:[node('h3',groupTitle)]),node('p','This group is currently accessible. Its event records and RSVPs are not connected.'));
-  else {host.append(node('p','Your joined group Events are connected. Community-wide hosting and RSVPs remain unavailable.'));eventGroupEntry327(host,still,grant);}
-  const toolbar=node('div');toolbar.className='ct-folder103';const results=node('div'),note=node('p');note.setAttribute('role','status');const filter=postButton('Filter events',()=>showFilter());
-  const create=groupTitle?parityLock('Create an event'):postButton('Create an event',()=>editDraft(null));toolbar.append(create,filter);
-  const reset=postButton('Clear event filters',()=>{Object.assign(state,{query:'',scope:'all',from:'',through:''});draw();});toolbar.append(reset);host.append(toolbar,note,results);
+  else host.append(node('p','Your joined group Events are connected. Community-wide hosting and RSVPs remain unavailable.'));
+  const toolbar=node(global359?'nav':'div');toolbar.className=global359?'ct-events-toolbar359':'ct-folder103';if(global359)toolbar.setAttribute('aria-label','Events page tools');
+  const makeTool=(label,glyph,fn,dialog=false)=>global359?friendCommand204(label,glyph,fn,dialog):postButton(label,fn);
+  const lockedTool=(label,glyph)=>{if(!global359)return parityLock(label);const el=friendCommand204(label,glyph,()=>{});el.disabled=true;el.title=label+' — not connected';return el;};
+  const results=node('div'),note=node('p');note.setAttribute('role','status');const filter=makeTool('Filter events','friendSearch204',()=>showFilter(),true);
+  const create=groupTitle?parityLock('Create an event'):makeTool('Create an event','eventCalendar359',()=>editDraft(null),true);toolbar.append(create,filter);
+  const reset=makeTool('Clear event filters','friendClear204',()=>{Object.assign(state,{query:'',scope:'all',from:'',through:''});draw();});toolbar.append(reset);host.append(toolbar);
+  if(!groupTitle)eventGroupEntry327(host,still,grant,global359?toolbar:null);
+  host.append(note,results);
   function dateUTC(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))return null;const d=new Date(value+':00Z');return Number.isFinite(d.valueOf())&&d.toISOString().slice(0,16)===value?d:null;}
   function dateKey(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');}
   
   function draw(){
-   if(!still())return;const labels={all:'All events',going:'I’m going',hosted:'I’m hosting'};filter.textContent=state.query||state.scope!=='all'||state.from||state.through?'Filter events (active)':'Filter events';
+   if(!still())return;const labels={all:'All events',going:'I’m going',hosted:'I’m hosting'};const filtering359=!!(state.query||state.scope!=='all'||state.from||state.through);if(global359){filter.setAttribute('aria-pressed',String(filtering359));filter.title=filtering359?'Filter events (active)':'Filter events';reset.disabled=!filtering359;}else filter.textContent=filtering359?'Filter events (active)':'Filter events';
    note.textContent='Current local filters: '+labels[state.scope]+(state.query?' · “'+state.query+'”':'')+(state.from?' · From '+state.from:'')+(state.through?' · Through '+state.through:'')+'. Live event search is not connected.';
-   results.replaceChildren(socialCard105('Community-wide events','The community event directory is not connected. Group events are available through Your group events above.',[parityLock('RSVP'),parityLock('Download calendar event')]));
+   results.replaceChildren(socialCard105('Community-wide events','The community event directory is not connected. Group events are available through Your group events above.',[lockedTool('RSVP','profileSub357'),lockedTool('Download calendar event','profileDownload357')]));
    const own=node('section');own.className='member-card';own.setAttribute('aria-label','My events');own.append(node('h3','My events'));
    if(!state.draft)own.append(node('p',groupTitle?'Group event management requires a verified hosting connection.':'No local event preview. Use Create an event to preview the editor; no event will be published.'));
    else{
     const x=state.draft,day=dateKey(dateUTC(x.start)),matched=state.scope!=='going'&&(!state.query||(x.title+' '+x.details).toLocaleLowerCase('en-GB').includes(state.query.toLocaleLowerCase('en-GB')))&&(!state.from||day>=state.from)&&(!state.through||day<=state.through);
     if(!matched)own.append(node('p','Your local event preview does not match these filters.'));
-    else{const card=node('article');card.className='ct-event-card105';card.append(node('h4',x.title),node('p','Local event preview · Not saved or shared'),clockNode116('p',dateUTC(x.start),'','','event',x.end?dateUTC(x.end):null),node('small','UTC: '+x.start.replace('T',' ') +(x.end?' – '+x.end.replace('T',' '):'')));if(x.details)card.append(node('p',x.details));if(x.capacity)card.append(node('p','Intended maximum attendees: '+x.capacity));card.append(node('p','Intended visibility: '+(x.audience==='community'?'Chatternet community':'Only me')+' (not applied)'),postButton('Edit local event',()=>editDraft(x)),postButton('Remove local event',()=>{if(still()){state.draft=null;draw();create.focus();}}),parityLock('Save event'),parityLock('Publish event'));own.append(card);}
+    else{const card=node('article');card.className='ct-event-card105';card.append(node('h4',x.title),node('p','Local event preview · Not saved or shared'),clockNode116('p',dateUTC(x.start),'','','event',x.end?dateUTC(x.end):null),node('small','UTC: '+x.start.replace('T',' ') +(x.end?' – '+x.end.replace('T',' '):'')));if(x.details)card.append(node('p',x.details));if(x.capacity)card.append(node('p','Intended maximum attendees: '+x.capacity));card.append(node('p','Intended visibility: '+(x.audience==='community'?'Chatternet community':'Only me')+' (not applied)'),makeTool('Edit local event','edit306',()=>editDraft(x),true),makeTool('Remove local event','profileRemove357',()=>{if(still()){state.draft=null;draw();create.focus();}}),lockedTool('Save event','eventSave359'),lockedTool('Publish event','eventPublish359'));own.append(card);}
    }results.append(own);
   }
   function showFilter(){if(!still())return;socialOverlay105('Filter events',still,filter,({body,foot,live,close})=>{body.append(node('p','Dates are inclusive and use your local time. These filters apply to the local event preview only.'));const query=parityField(body,'Find an event','search',null,state.query);query.maxLength=100;const scope=parityField(body,'Events to show','text',[['all','All events'],['going','I’m going'],['hosted','I’m hosting']],state.scope);const dates=node('fieldset');dates.className='ct-event-dates105';dates.append(node('legend','Date range'));const from=parityField(dates,'From date','date',null,state.from),through=parityField(dates,'Through date','date',null,state.through);body.append(dates);const feedback=node('p');feedback.setAttribute('role','status');body.append(feedback);
@@ -4655,7 +4673,7 @@ const sameDesign112=(a,b)=>JSON.stringify(gdCanon112(a))===JSON.stringify(gdCano
    });
   }
   if(groupTitle&&!embedded269)host.append(postButton('Back to group',()=>{if(still())void loadMember('group',state.groupId);}));
-  else if(!groupTitle)host.append(ctHomeLink('Back to Feed','feed'),ctHomeLink('Back to Home','home'));draw();
+  else if(!groupTitle&&!global359)host.append(ctHomeLink('Back to Feed','feed'),ctHomeLink('Back to Home','home'));draw();
  }
 
  let ctHomeView=null,ctFeedAudience='all';
