@@ -7,7 +7,7 @@
 <meta name="description" content="Chatternet is a social home from Chatterfriends for feeds, groups and conversations. Registration is closed.">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-HRVTgawS/9apVq7dkQ4T9uDEcpAcnlV1g8zdSxgUe5A='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-WfQl5Wphbp6Ztc87DLfPTqx/CRvb4B98XWekoBjMgAg='; img-src data: blob: https://chatternet.co.uk/brand/chatternet-share-v1.jpg https://chatternet.co.uk/brand/chatternet-icon-64-v1.png https://chatternet.co.uk/brand/chatternet-icon-192-v1.png https://chatternet.co.uk/brand/chatternet-icon-512-v1.png; manifest-src https://chatternet.co.uk/brand/chatternet-v1.webmanifest; media-src blob:; connect-src https://xzxqfrvqdgkzwujbkdbk.supabase.co/functions/v1/ct-domain-sign-in https://chatternet.co.uk/private-reader-awb.wasm; frame-src https://chatternet.co.uk/private-reader-sandbox.html https://chatternet.co.uk/private-direct-player129.html https://chatternet.co.uk/private-hls-player131.html https://player.vimeo.com/video/ https://www.youtube-nocookie.com/embed/; form-action 'none'; base-uri 'none'">
 <meta property="og:title" content="Chatternet | A social home from Chatterfriends">
 <meta property="og:description" content="A place to catch up, find your people and share what you’re into. Existing accounts only.">
 
@@ -3979,7 +3979,7 @@ async function prepare(file,groupCover315=false){
   const openConnected=(selector,label)=>{if(!still()||token!==grant)return;const box=memberOutput.querySelector(selector),button=[...(box?.querySelectorAll('button')??[])].find(b=>b.textContent===label);if(!button||button.disabled){memberFeedback.textContent='This setting is not available yet. Refresh your account settings and try again.';return;}button.click();};
   const actions={
    'profile-preview':['View current profile audience',()=>{if(groupIdOK(profile?.id))void profileSettingsPreview97(still,token,profile.id);else memberFeedback.textContent='Current profile unavailable. Refresh Settings.';}],
-   'message-notify':['Manage conversation mutes in Inbox',()=>navigateSection96('messages')],
+   'message-notify':['Manage conversation mutes in Inbox',()=>navigateSection96('inbox')],
    'notify-channel':['Edit in-app Inbox alerts',()=>void openInboxAlert118(still,token)],
    'notify-quiet':['Edit quiet hours',()=>void openQuiet146(still,token)],
    'feed-order':['Edit starting Feed',()=>openConnected('[aria-label="Starting Feed preference"]','Edit starting Feed')],
@@ -3987,18 +3987,18 @@ async function prepare(file,groupCover315=false){
    'safety-mutes':['Edit muted Feed phrases',()=>openConnected('[aria-label="Muted Feed phrases"]','Edit muted Feed phrases')],
    'access-motion':['Edit reduced motion',()=>openConnected('#ct-reading-settings','Edit reading settings')],
    'access-language':['Edit time format',()=>void openClock116(still,token)],
-   'profile-picture':['Open profile',()=>openSection('profile')],
-   'profile-about':['Open profile',()=>openSection('profile')],
+   'profile-picture':['Open profile',()=>navigateSection96('profile')],
+   'profile-about':['Open profile',()=>navigateSection96('profile')],
    'account-sessions':['View this session',()=>{document.getElementById('ct-account-access')?.scrollIntoView({block:'start'});}],
-   'safety-reports':['Open reports',()=>openSection('reports')],
-   'message-archive':['Open Inbox',()=>openSection('messages')],
-   'notify-activity':['Open notifications',()=>openSection('notifications')],
+   'safety-reports':['Open reports',()=>navigateSection96('reports')],
+   'message-archive':['Open Inbox',()=>navigateSection96('inbox')],
+   'notify-activity':['Open notifications',()=>navigateSection96('notifications')],
    'access-audio':['Edit Read Aloud speed',()=>void openReadSpeed145(still,token)],
    'access-appearance':['Edit text size and contrast',()=>openConnected('#ct-reading-settings','Edit reading settings')],
    'data-activity':['Review my activity',()=>{const c=document.getElementById('ct-own-activity156');if(!c)return;c.scrollIntoView({block:'start'});c.querySelector('button')?.click();}],
    'data-export':['Review private downloads',()=>{document.getElementById('ct-preference-export162')?.scrollIntoView({block:'start'});}],
-   'extras-groups':['Open Groups',()=>openSection('groups')],
-   'extras-market':['Open Market',()=>openSection('market')]
+   'extras-groups':['Open Groups',()=>navigateSection96('groups')],
+   'extras-market':['Open Market',()=>navigateSection96('market')]
   };
   for(const g of paritySettings){const details=node('details'),summary=node('summary',g.title+' ('+g.items.length+')'),group223={details,summary,title:g.title,rows:[]};groups223.push(group223);details.append(summary);for(const item of g.items){
     const row=node('article');row.className='ct-parity-setting-row';row.append(node('strong',item.label),node('p',({'safety-blocks':'Blocked account controls are awaiting their verified connection.','safety-mutes':'Private words and phrases hide matching Home and Feed text. Muting entire accounts remains unconnected.','message-notify':'Private conversation mutes are connected for the Notifications Inbox summary. Push and email alerts are not connected.','notify-quiet':'Choose device-local quiet hours for the Inbox summary. No messages are deleted or blocked.','feed-order':'Choose the starting Feed tag. Other sorting and following preferences remain unconnected.','feed-interest':'Manage private hidden Feed posts. Interest-based recommendations are not connected.','access-language':'Choose 12-hour or 24-hour time. Language and timezone changes remain unconnected.','profile-preview':'Review current profile name and About visibility. This never changes access.','access-motion':'Choose reduced motion using the real reading settings.','access-audio':'Choose Read Aloud speed. Captions remain separate.','notify-activity':'Inbox and report activity can be reviewed; separate notification preferences are not connected yet.','notify-channel':'Choose whether the in-app bell overview shows the Inbox summary. Push and email are not connected.'}[item.id]??item.description.replace(/\bSample\b/g,'').replace(/\bsample\b/g,'').replace(/\bplanned\b/g,'not connected'))));
